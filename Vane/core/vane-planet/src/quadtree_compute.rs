@@ -89,6 +89,14 @@ impl CubesphereComputeEvaluator {
                 force_fallback_adapter: false,
                 ..Default::default()
             }))
+            .or_else(|_| {
+                rt.block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
+                    power_preference: wgpu::PowerPreference::LowPower,
+                    compatible_surface: None,
+                    force_fallback_adapter: true,
+                    ..Default::default()
+                }))
+            })
             .map_err(|err| PlanetError::GpuCompute(format!("no GPU adapter: {err}")))?;
         let adapter_name = adapter.get_info().name;
 
