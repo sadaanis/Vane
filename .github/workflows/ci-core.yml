@@ -29,6 +29,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: sadaanis/vane-sdk
+          path: Vane/sdk
+      - uses: actions/checkout@v4
+        with:
+          repository: sadaanis/vane-voidbreaker
+          path: Vane/voidbreaker
       - name: Install native Linux graphics, audio & clang dev headers
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libudev-dev libwayland-dev libasound2-dev libclang-dev pkg-config mesa-vulkan-drivers libvulkan1
       - name: Cache Intel OpenImageDenoise 2.5.1 (Linux)
@@ -61,6 +69,14 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: sadaanis/vane-sdk
+          path: Vane/sdk
+      - uses: actions/checkout@v4
+        with:
+          repository: sadaanis/vane-voidbreaker
+          path: Vane/voidbreaker
       - name: Cache Intel OpenImageDenoise 2.5.1 (Windows)
         id: cache-oidn-win
         uses: actions/cache@v4
