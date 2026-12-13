@@ -30,7 +30,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Install native Linux graphics, audio & clang dev headers
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libudev-dev libwayland-dev libasound2-dev libclang-dev pkg-config
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libudev-dev libwayland-dev libasound2-dev libclang-dev pkg-config mesa-vulkan-drivers libvulkan1
       - name: Cache Intel OpenImageDenoise 2.5.1 (Linux)
         id: cache-oidn-linux
         uses: actions/cache@v4

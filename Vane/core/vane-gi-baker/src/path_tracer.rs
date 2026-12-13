@@ -167,6 +167,27 @@ pub struct GpuLightmapPathTracer {
 }
 
 impl GpuLightmapPathTracer {
+    fn select_headless_adapter(
+        rt: &tokio::runtime::Runtime,
+        instance: &wgpu::Instance,
+    ) -> Result<wgpu::Adapter, GiBakerError> {
+        rt.block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
+            power_preference: wgpu::PowerPreference::HighPerformance,
+            compatible_surface: None,
+            force_fallback_adapter: false,
+            ..Default::default()
+        }))
+        .or_else(|_| {
+            rt.block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
+                power_preference: wgpu::PowerPreference::LowPower,
+                compatible_surface: None,
+                force_fallback_adapter: true,
+                ..Default::default()
+            }))
+        })
+        .map_err(|err| GiBakerError::Gpu(format!("no GPU adapter for gi-baker: {err}")))
+    }
+
     /// Creates a headless GPU compute context and compiles `shaders/lightmap_pathtrace.wgsl`.
     ///
     /// # Errors
@@ -179,14 +200,7 @@ impl GpuLightmapPathTracer {
             .build()
             .map_err(|err| GiBakerError::Gpu(err.to_string()))?;
         let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
-        let adapter = rt
-            .block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
-                power_preference: wgpu::PowerPreference::HighPerformance,
-                compatible_surface: None,
-                force_fallback_adapter: false,
-                ..Default::default()
-            }))
-            .map_err(|err| GiBakerError::Gpu(format!("no GPU adapter for gi-baker: {err}")))?;
+        let adapter = Self::select_headless_adapter(&rt, &instance)?;
         let adapter_name = adapter.get_info().name;
 
         let (device, queue) = rt
