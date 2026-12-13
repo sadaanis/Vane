@@ -113,7 +113,7 @@ Games and mods you build with the SDK are yours. The Wasm Runtime Exception mean
 
 ## Status
 
-Phases 1 to 20 (the alpha) are shipped. The beta is in progress: see the [live roadmap](https://vane.sadaani.com/roadmap).
+Pre-Alpha (Phases 1–40) is in progress with Phases 1–20 shipped, leading into the Alpha milestone (Phases 41–46): see the [live roadmap](https://vane.sadaani.com/roadmap).
 
 ## Contributing
 

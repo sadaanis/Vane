@@ -29,16 +29,31 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Install native Linux graphics, audio, OIDN & clang dev headers
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libudev-dev libwayland-dev libasound2-dev libclang-dev pkg-config libopenimagedenoise-dev
+      - name: Install native Linux graphics, audio & clang dev headers
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libudev-dev libwayland-dev libasound2-dev libclang-dev pkg-config
+      - name: Cache Intel OpenImageDenoise 2.5.1 (Linux)
+        id: cache-oidn-linux
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/oidn
+          key: oidn-2.5.1-linux-x64
+      - name: Download Intel OpenImageDenoise 2.5.1 (Linux)
+        if: steps.cache-oidn-linux.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p "${{ runner.temp }}/oidn"
+          curl -fsSL https://github.com/RenderKit/oidn/releases/download/v2.5.1/oidn-2.5.1.x86_64.linux.tar.gz | tar -xz -C "${{ runner.temp }}/oidn" --strip-components=1
+      - name: Configure OIDN environment
+        run: |
+          echo "OIDN_DIR=${{ runner.temp }}/oidn" >> "$GITHUB_ENV"
+          echo "LD_LIBRARY_PATH=${{ runner.temp }}/oidn/lib:${LD_LIBRARY_PATH}" >> "$GITHUB_ENV"
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy
       - uses: Swatinem/rust-cache@v2
-      - run: OIDN_DIR=/usr cargo clippy --workspace --all-targets -- -D warnings
-      - run: OIDN_DIR=/usr cargo test --workspace
-      - run: OIDN_DIR=/usr cargo test -p vane-sandbox --features red-team-probes --test red_team_escape -- --nocapture
-      - run: OIDN_DIR=/usr cargo build --workspace --bins
+      - run: cargo clippy --workspace --all-targets -- -D warnings
+      - run: cargo test --workspace
+      - run: cargo test -p vane-sandbox --features red-team-probes --test red_team_escape -- --nocapture
+      - run: cargo build --workspace --bins
       - run: ./target/debug/vane-client-linux --headless --smoke-frames 30
 
   windows-native:
@@ -46,6 +61,28 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Cache Intel OpenImageDenoise 2.5.1 (Windows)
+        id: cache-oidn-win
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}\oidn
+          key: oidn-2.5.1-windows-x64
+      - name: Download Intel OpenImageDenoise 2.5.1 (Windows)
+        if: steps.cache-oidn-win.outputs.cache-hit != 'true'
+        shell: pwsh
+        run: |
+          $zip = "${{ runner.temp }}\oidn.zip"
+          Invoke-WebRequest -Uri "https://github.com/RenderKit/oidn/releases/download/v2.5.1/oidn-2.5.1.x64.windows.zip" -OutFile $zip
+          $extract = "${{ runner.temp }}\oidn-extract"
+          Expand-Archive -Path $zip -DestinationPath $extract -Force
+          $inner = Get-ChildItem -Path $extract -Directory | Select-Object -First 1
+          Move-Item -Path $inner.FullName -Destination "${{ runner.temp }}\oidn" -Force
+          Remove-Item $zip, $extract -Recurse -Force
+      - name: Configure OIDN environment
+        shell: pwsh
+        run: |
+          "OIDN_DIR=${{ runner.temp }}\oidn" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          "${{ runner.temp }}\oidn\bin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy
