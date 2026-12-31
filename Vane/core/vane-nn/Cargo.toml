@@ -1,0 +1,20 @@
+[package]
+name = "vane-nn"
+description = "Lane 1 tick-safe deterministic batched neural policy inference (tract-onnx 0.23.12, BLAKE3 CAS integrity, NaN/-0.0 canonicalization) for Project Vane NPCs and Voidbreaker AI pilots."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+publish = false
+
+[dependencies]
+blake3.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+tract-onnx.workspace = true
+vane-protocol.workspace = true
+
+[lints]
+workspace = true

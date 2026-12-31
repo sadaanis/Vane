@@ -1,0 +1,17 @@
+[package]
+name = "vane-asset-guid"
+description = "Immutable UUIDv7-style GUID Asset Reference Registry so renaming or moving folders breaks zero scene/prefab links, with O(1) Find References."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+publish = false
+
+[dependencies]
+serde.workspace = true
+thiserror.workspace = true
+
+[lints]
+workspace = true

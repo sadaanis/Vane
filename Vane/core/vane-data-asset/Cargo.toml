@@ -1,0 +1,17 @@
+[package]
+name = "vane-data-asset"
+description = "Inspector-editable Typed Data Assets (VaneDataAsset), Input Action Maps & Contexts, 32-layer Visual Collision Layer Matrix, Entity Tags, and Global Autoload Singletons."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+publish = false
+
+[dependencies]
+serde.workspace = true
+thiserror.workspace = true
+
+[lints]
+workspace = true

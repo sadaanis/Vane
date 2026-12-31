@@ -1,0 +1,18 @@
+[package]
+name = "vane-npc-mind"
+description = "Lane 2 off-tick async conversational NPC reasoning (vane:npc-mind@0.5.0) with grammar-constrained JSON schemas, pluggable provider trait, and hard concurrency/token quotas."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+publish = false
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+
+[lints]
+workspace = true

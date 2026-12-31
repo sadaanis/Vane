@@ -6,8 +6,11 @@
 
 pub mod assets_panel;
 pub mod audio_mixer_ui;
+pub mod checkpoints;
 pub mod command_bar;
 pub mod console;
+pub mod desync_detector;
+pub mod dwarf_debug;
 pub mod gizmos;
 pub mod hierarchy;
 pub mod hot_reload;
@@ -16,6 +19,7 @@ pub mod layout;
 pub mod material_graph;
 pub mod mcp_panel;
 pub mod multiplayer_lab;
+pub mod panic_proof;
 pub mod profiler;
 pub mod publish_wizard;
 pub mod undo_stack;
@@ -37,11 +41,14 @@ pub use vane_server_app::SupervisorConfig;
 
 pub use assets_panel::{StudioAssetEntry, StudioAssetKind, StudioAssetsState};
 pub use audio_mixer_ui::{AudioBusStrip, StudioAudioMixerState, VANE_TARGET_LUFS};
+pub use checkpoints::{CheckpointEntityState, PlaytestCheckpoint, PlaytestCheckpointStore};
 pub use command_bar::{COMMAND_BAR_HEIGHT_PX, StudioCommandBarState, StudioPlayState};
 pub use console::{
     ConsoleEntry, ConsoleSeverity, StudioConsoleLog, drain_fallback_errors_system,
     install_studio_error_handler, studio_fallback_error_handler,
 };
+pub use desync_detector::{DesyncDetector, DesyncReport, SimSystemFn};
+pub use dwarf_debug::VbtBreakpointMapper;
 pub use gizmos::{GizmoMode, GizmoSpace, StudioGizmoState, draw_axis_gizmo};
 pub use hierarchy::{HierarchyEntityNode, HierarchyViewMode, StudioHierarchyState};
 pub use hot_reload::{HotReloadManager, HotReloadMetrics};
@@ -54,6 +61,7 @@ pub use mcp_panel::{McpAuditRecord, StudioMcpAuditState};
 pub use multiplayer_lab::{
     MultiplayerLabSession, NetEmulationProfile, RollbackScrubber, RollbackTickFrame,
 };
+pub use panic_proof::{CrdtUndoJournal, PanicProofEditorHost, QuarantinedScriptPanic};
 pub use profiler::StudioProfilerState;
 pub use publish_wizard::{PublishStep, PublishWizardState, VANE_CAS_UPLOAD_ENDPOINT};
 pub use undo_stack::{StudioUndoStack, UndoEntry, UndoTransaction};
@@ -132,7 +140,12 @@ impl Plugin for VaneStudioAppPlugin {
             .init_resource::<StudioMcpAuditState>()
             .init_resource::<MultiplayerLabSession>()
             .init_resource::<PublishWizardState>()
-            .init_resource::<StudioUndoStack>();
+            .init_resource::<StudioUndoStack>()
+            .init_resource::<PlaytestCheckpointStore>()
+            .init_resource::<DesyncDetector>()
+            .init_resource::<PanicProofEditorHost>()
+            .init_resource::<CrdtUndoJournal>()
+            .init_resource::<VbtBreakpointMapper>();
 
         if app.is_plugin_added::<EguiPlugin>() {
             app.add_systems(EguiPrimaryContextPass, studio_ui_system);
