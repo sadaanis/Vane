@@ -1,0 +1,24 @@
+[package]
+name = "vane-input"
+description = "Universal controller stack (bevy_sdl_gamepad 0.1 SDL3 gyro/touchpad/paddles/rumble + bevy_gilrs 0.20.1 Web fallback), dynamic platform glyphs, 100% spatial focus navigation, and on-screen keyboard."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+publish = false
+
+[dependencies]
+bevy = { workspace = true, features = ["std", "bevy_log", "gamepad"] }
+glam.workspace = true
+serde.workspace = true
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+bevy_sdl_gamepad.workspace = true
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+bevy_gilrs.workspace = true
+
+[lints]
+workspace = true

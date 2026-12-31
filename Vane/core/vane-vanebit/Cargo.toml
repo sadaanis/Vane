@@ -1,0 +1,30 @@
+[package]
+name = "vane-vanebit"
+description = "VaneBit (.vbt) Luau-ergonomic scripting language front-end lowering 1:1 to deterministic MoonBit 1.0 -> WebAssembly with source maps, @export/@signal/@synced/wait() coroutines, vanebitc CLI, and vanebit-lsp."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+publish = false
+
+[[bin]]
+name = "vanebitc"
+path = "src/bin/vanebitc.rs"
+
+[[bin]]
+name = "vanebit-lsp"
+path = "src/bin/vanebit_lsp.rs"
+
+[dependencies]
+blake3.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+tempfile = "3"
+
+[lints]
+workspace = true

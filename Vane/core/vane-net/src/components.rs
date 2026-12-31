@@ -98,6 +98,7 @@ impl Plugin for VaneProtocolPlugin {
         app.component::<VaneEntityMeta>().replicate();
         app.component::<VaneTransform>().replicate().predict();
         app.component::<VaneVelocity>().replicate().predict();
+        app.init_resource::<crate::async_channel::AsyncNetChannel>();
         app.component::<GuestStateBag>().replicate().predict();
     }
 }

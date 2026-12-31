@@ -15,6 +15,7 @@ pub mod engine;
 pub mod epoch;
 pub mod limits;
 pub mod runtime;
+pub mod split_boundary;
 
 pub use aot_cache::{AOT_CACHE_MAGIC, AotArtifactCache, AotCacheKey, AotCacheLookup};
 pub use callbacks::{
@@ -29,3 +30,6 @@ pub use limits::{
     VaneResourceQuotas,
 };
 pub use runtime::WasmtimeGuestHost;
+pub use split_boundary::{
+    SERVER_ONLY_IMPORTS, SplitWorldBoundary, WIT_CLIENT_WORLD_05, WIT_SERVER_WORLD_05,
+};

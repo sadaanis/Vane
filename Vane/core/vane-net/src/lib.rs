@@ -8,6 +8,7 @@
 //!   + JSONL trace log).
 //! - Deterministic Lockstep-Lite Replay & Spectator Journal (`~2–4 KB/s` per player).
 
+pub mod async_channel;
 pub mod components;
 pub mod input;
 pub mod iroh_transport;
@@ -16,6 +17,10 @@ pub mod rollback;
 
 use thiserror::Error;
 
+pub use async_channel::{
+    AsyncChannelEnvelope, AsyncMessageKind, AsyncNetChannel, MAX_ASYNC_PAYLOAD_BYTES,
+    MAX_PENDING_ASYNC_MESSAGES,
+};
 pub use components::{GuestStateBag, MAX_GUEST_STATE_BYTES, VaneEntityMeta, VaneProtocolPlugin};
 pub use input::{
     NormalizedInputFrame, VaneAction, apply_radial_deadzone, default_vane_input_map,

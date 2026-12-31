@@ -194,24 +194,30 @@ impl Plugin for VaneClientUiPlugin {
             shell.handle_deep_link(link, &mut join_overlay);
         }
 
-        app.insert_resource(shell)
-            .insert_resource(join_overlay)
-            .init_resource::<EscapeDrawerState>()
-            .init_resource::<GuestInputGate>()
-            .init_resource::<GuestUiLayerRegistry>()
-            .init_resource::<QuarantineModalState>()
-            .init_resource::<RevocationEnforcer>()
-            .add_systems(Startup, spawn_host_overlay_camera)
-            .add_systems(PreUpdate, intercept_host_escape_input)
-            .add_systems(PostUpdate, enforce_guest_ui_z_ceiling_system)
-            .add_systems(
-                Update,
-                (
-                    mark_main_menu_interactive,
-                    advance_join_overlay,
-                    reconcile_host_actions,
-                ),
-            );
+        app.add_plugins((
+            vane_input::VaneInputPlugin {
+                headless: self.headless,
+            },
+            vane_motion::VaneMotionPlugin,
+        ))
+        .insert_resource(shell)
+        .insert_resource(join_overlay)
+        .init_resource::<EscapeDrawerState>()
+        .init_resource::<GuestInputGate>()
+        .init_resource::<GuestUiLayerRegistry>()
+        .init_resource::<QuarantineModalState>()
+        .init_resource::<RevocationEnforcer>()
+        .add_systems(Startup, spawn_host_overlay_camera)
+        .add_systems(PreUpdate, intercept_host_escape_input)
+        .add_systems(PostUpdate, enforce_guest_ui_z_ceiling_system)
+        .add_systems(
+            Update,
+            (
+                mark_main_menu_interactive,
+                advance_join_overlay,
+                reconcile_host_actions,
+            ),
+        );
 
         if !self.headless {
             app.add_plugins(EguiPlugin::default())

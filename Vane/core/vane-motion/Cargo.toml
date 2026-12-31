@@ -1,0 +1,19 @@
+[package]
+name = "vane-motion"
+description = "Silky-smooth 120/240 Hz critically damped spring GUI motion engine (bevy_ui + bevy_tween 0.14.1), Dual-Kawase frosted glass presets, prefers-reduced-motion, and instant zero-CPU ReactiveIdleSleep."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+publish = false
+
+[dependencies]
+bevy = { workspace = true, features = ["std", "bevy_color", "bevy_ui"] }
+bevy_tween = { workspace = true, default-features = false }
+glam.workspace = true
+serde.workspace = true
+
+[lints]
+workspace = true

@@ -7,6 +7,7 @@
 
 pub mod voice_capture;
 pub mod voice_codec;
+pub mod voice_router;
 pub mod vrm_avatar;
 
 use bevy::prelude::*;
@@ -19,6 +20,9 @@ pub use voice_capture::{
 };
 pub use voice_codec::{
     SpatialVoiceAttenuation, VoiceDatagram, VoicePacketCodec, compute_spatial_voice_attenuation,
+};
+pub use voice_router::{
+    PeerVoiceMixState, SpatialVoiceRouter, VoiceRoutingMode, VoiceSafetyPolicy,
 };
 pub use vrm_avatar::{VrmAvatarBinding, VrmRuntimeStatus, world_mouth_position};
 
@@ -57,9 +61,10 @@ impl VaneVoiceVrmPlugin {
 
 impl Plugin for VaneVoiceVrmPlugin {
     fn build(&self, app: &mut App) {
-        app.insert_resource(VrmRuntimeStatus {
-            vrm1_render_active: self.mount_vrm1_plugins,
-        });
+        app.init_resource::<SpatialVoiceRouter>()
+            .insert_resource(VrmRuntimeStatus {
+                vrm1_render_active: self.mount_vrm1_plugins,
+            });
         if self.mount_vrm1_plugins {
             app.add_plugins((VrmPlugin, VrmaPlugin));
         }

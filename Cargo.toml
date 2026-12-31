@@ -4,6 +4,7 @@ members = [
     "Vane/core/vane-branding",
     "Vane/core/vane-protocol",
     "Vane/core/vane-traits",
+    "Vane/core/vane-vanebit",
     "Vane/core/vane-wasm-host",
     "Vane/core/vane-sandbox",
     "Vane/core/vane-physics",
@@ -27,6 +28,8 @@ members = [
     "Vane/core/vane-stress-harness",
     "Vane/core/vane-mcp",
     "Vane/core/vane-gi-baker",
+    "Vane/core/vane-input",
+    "Vane/core/vane-motion",
     "Linux/Client",
     "Linux/Server",
     "Linux/Vane VANTAGE",
@@ -54,6 +57,7 @@ homepage = "https://vane.sadaani.com"
 vane-branding = { path = "Vane/core/vane-branding" }
 vane-protocol = { path = "Vane/core/vane-protocol" }
 vane-traits = { path = "Vane/core/vane-traits" }
+vane-vanebit = { path = "Vane/core/vane-vanebit" }
 vane-wasm-host = { path = "Vane/core/vane-wasm-host" }
 vane-sandbox = { path = "Vane/core/vane-sandbox" }
 vane-physics = { path = "Vane/core/vane-physics" }
@@ -76,6 +80,8 @@ vane-client-app = { path = "Vane/core/vane-client-app" }
 vane-studio-app = { path = "Vane/core/vane-studio-app" }
 vane-mcp = { path = "Vane/core/vane-mcp" }
 vane-gi-baker = { path = "Vane/core/vane-gi-baker" }
+vane-input = { path = "Vane/core/vane-input" }
+vane-motion = { path = "Vane/core/vane-motion" }
 
 # Phase 1-9 dependencies
 aeronet_io = "0.22.0"
@@ -88,11 +94,14 @@ bevy = { version = "0.20.1", default-features = false }
 bevy_ecs_tilemap = { version = "0.20.0", default-features = false, features = ["render"] }
 bevy_ecs_tiled = { version = "0.16.1", default-features = false, features = ["render", "world", "rapier"] }
 bevy_egui = { version = "0.43.1", default-features = false, features = ["default_fonts", "render", "bevy_ui", "picking", "manage_clipboard"] }
+bevy_gilrs = "0.20.1"
 bevy_hanabi = { version = "0.20.0", default-features = false, features = ["3d"] }
 bevy_rapier2d = { version = "0.37.0", default-features = false, features = ["dim2", "enhanced-determinism"] }
 bevy_rerecast = { version = "0.6.1", default-features = false, features = ["bevy_mesh"] }
+bevy_sdl_gamepad = "0.1.0"
 bevy_seedling = { version = "0.9.0", default-features = false, features = ["cpal", "effects", "flac", "loudness", "profiling", "wav", "ogg", "rand", "reflect", "diagnostics"] }
 bevy_skein = { version = "0.7.0", default-features = false }
+bevy_tween = "0.14.1"
 bevy_vrm1 = "0.11.1"
 cpal = "0.18.2"
 bevy-tnua = { version = "0.33.2", default-features = false, features = ["f64"] }
