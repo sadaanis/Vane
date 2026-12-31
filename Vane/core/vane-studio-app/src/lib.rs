@@ -13,6 +13,7 @@ pub mod controller_dev_tools;
 pub mod desync_detector;
 pub mod dwarf_debug;
 pub mod gizmos;
+pub mod hardware_sim;
 pub mod hierarchy;
 pub mod hot_reload;
 pub mod inspector;
@@ -23,6 +24,7 @@ pub mod multiplayer_lab;
 pub mod panic_proof;
 pub mod profiler;
 pub mod publish_wizard;
+pub mod release_auditor;
 pub mod undo_stack;
 pub mod viewport;
 pub mod wesl_editor;
@@ -40,20 +42,33 @@ use vane_ui_theme::tokens;
 pub use vane_2d_studio;
 pub use vane_anim;
 pub use vane_anim_studio;
+pub use vane_architect;
 pub use vane_asset_guid;
+pub use vane_causal_debug;
 pub use vane_client_app::VaneClientConfig;
 pub use vane_coedit;
 pub use vane_data_asset;
+pub use vane_deploy;
+pub use vane_feel;
 pub use vane_fracture;
+pub use vane_i18n;
 pub use vane_lookdev;
+pub use vane_migrate;
 pub use vane_modeler;
 pub use vane_node_script;
+pub use vane_pal;
 pub use vane_pcg;
+pub use vane_plugin_host;
 pub use vane_prefab;
+pub use vane_replay;
+pub use vane_repro;
 pub use vane_rig;
 pub use vane_sequencer;
 pub use vane_server_app::SupervisorConfig;
+pub use vane_social;
 pub use vane_upscale;
+pub use vane_vault;
+pub use vane_xray;
 
 pub use assets_panel::{StudioAssetEntry, StudioAssetKind, StudioAssetsState};
 pub use audio_mixer_ui::{AudioBusStrip, StudioAudioMixerState, VANE_TARGET_LUFS};
@@ -69,6 +84,7 @@ pub use controller_dev_tools::{
 pub use desync_detector::{DesyncDetector, DesyncReport, SimSystemFn};
 pub use dwarf_debug::VbtBreakpointMapper;
 pub use gizmos::{GizmoMode, GizmoSpace, StudioGizmoState, draw_axis_gizmo};
+pub use hardware_sim::{HardwareTierSimulator, SimulatedHardwareTier};
 pub use hierarchy::{HierarchyEntityNode, HierarchyViewMode, StudioHierarchyState};
 pub use hot_reload::{HotReloadManager, HotReloadMetrics};
 pub use inspector::{StudioInspectorState, apply_entity_position_edit};
@@ -83,6 +99,7 @@ pub use multiplayer_lab::{
 pub use panic_proof::{CrdtUndoJournal, PanicProofEditorHost, QuarantinedScriptPanic};
 pub use profiler::StudioProfilerState;
 pub use publish_wizard::{PublishStep, PublishWizardState, VANE_CAS_UPLOAD_ENDPOINT};
+pub use release_auditor::{ReleaseAuditReport, run_baseline_release_audit};
 pub use undo_stack::{StudioUndoStack, UndoEntry, UndoTransaction};
 pub use viewport::{CameraNavMode, StudioViewportState, ViewportVisMode};
 pub use wesl_editor::{StudioWeslEditorState, WeslDiagnostic};
@@ -165,7 +182,8 @@ impl Plugin for VaneStudioAppPlugin {
             .init_resource::<PanicProofEditorHost>()
             .init_resource::<CrdtUndoJournal>()
             .init_resource::<VbtBreakpointMapper>()
-            .init_resource::<ControllerDevToolsState>();
+            .init_resource::<ControllerDevToolsState>()
+            .init_resource::<HardwareTierSimulator>();
 
         if app.is_plugin_added::<EguiPlugin>() {
             app.add_systems(EguiPrimaryContextPass, studio_ui_system);

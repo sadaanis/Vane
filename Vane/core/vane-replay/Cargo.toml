@@ -1,0 +1,17 @@
+[package]
+name = "vane-replay"
+description = "Shared lightweight lockstep-lite 3D Replay Director & Photo Mode spline camera controller."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+publish = false
+
+[dependencies]
+glam.workspace = true
+serde.workspace = true
+
+[lints]
+workspace = true

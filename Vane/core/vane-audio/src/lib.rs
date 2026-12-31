@@ -19,6 +19,7 @@ pub mod acoustic_proxy;
 pub mod buses;
 pub mod codecs;
 pub mod fallback_panner;
+pub mod foley_adaptive;
 pub mod lufs;
 pub mod steam_audio_node;
 
@@ -37,6 +38,9 @@ pub use codecs::{
     OpusStreamEncoder, decode_flac_bytes,
 };
 pub use fallback_panner::{FallbackPannerConfig, FallbackPannerNode, SpatialParams};
+pub use foley_adaptive::{
+    AdaptiveMusicMatrix, FoleyMaterial, MusicIntensityState, synthesize_impact_foley,
+};
 pub use lufs::{
     EbuR128Meter, LoudnessReading, SharedLoudnessState, VaneLoudnessConfig, VaneLoudnessNode,
     generate_calibrated_pink_noise, linear_to_dbfs,

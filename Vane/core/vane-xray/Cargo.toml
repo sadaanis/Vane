@@ -1,0 +1,17 @@
+[package]
+name = "vane-xray"
+description = "Editor-only 3D Cost & Netcode X-Ray analyzer, 1-click Auto-Fixers, View-Source X-Ray, and 3D Visual Git Ghost-Diff."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+publish = false
+
+[dependencies]
+glam.workspace = true
+serde.workspace = true
+
+[lints]
+workspace = true

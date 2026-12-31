@@ -12,6 +12,7 @@ pub mod async_channel;
 pub mod components;
 pub mod input;
 pub mod iroh_transport;
+pub mod portal_hop;
 pub mod replay_journal;
 pub mod rollback;
 
@@ -30,6 +31,7 @@ pub use iroh_transport::{
     IpPrivacyMode, IrohClientLink, IrohEndpointConfig, IrohEvent, IrohLightyearPlugin,
     IrohQuicTransport, IrohServerEndpoint, VANE_GAME_ALPN, sanitize_peer_addr_for_privacy,
 };
+pub use portal_hop::{MAX_PORTAL_HANDOFF_MS, PortalHandoffToken, execute_portal_hop};
 pub use replay_journal::{LockstepReplayJournal, ReplayHeader, TickInputDelta};
 pub use rollback::{AuthoritativeEntityState, RollbackTraceEntry, VaneRollbackCoordinator};
 

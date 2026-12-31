@@ -1,0 +1,17 @@
+[package]
+name = "vane-architect"
+description = "Editor-only Draw-to-Build physics handles, Eye-Level Building, and Architect Mode blueprint grid."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+publish = false
+
+[dependencies]
+glam.workspace = true
+serde.workspace = true
+
+[lints]
+workspace = true

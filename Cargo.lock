@@ -121,6 +121,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "aead"
+version = "0.6.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1973cfbc1a2daf9cf550e74e1f088c28e7f7d8c1e1418fb6c9dc5184b7e84c99"
+dependencies = [
+ "crypto-common 0.2.2",
+ "inout 0.2.6",
+]
+
+[[package]]
 name = "aeronet_io"
 version = "0.22.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -229,7 +239,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b169f7a6d4742236a0a00c541b845991d0ac43e546831af1249753ab4c3aa3a0"
 dependencies = [
  "cfg-if",
- "cipher",
+ "cipher 0.4.4",
  "cpufeatures 0.2.17",
 ]
 
@@ -239,9 +249,9 @@ version = "0.10.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "831010a0f742e1209b3bcea8fab6a8e149051ba6099432c8cb2cc117dec3ead1"
 dependencies = [
- "aead",
+ "aead 0.5.2",
  "aes",
- "cipher",
+ "cipher 0.4.4",
  "ctr",
  "ghash",
  "subtle",
@@ -504,6 +514,18 @@ name = "archery"
 version = "1.2.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "33ca55ee147b1926dbea904f50fe4902494e97bc742205abbbf10c709e43815f"
+
+[[package]]
+name = "argon2"
+version = "0.6.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "134c52ddac6d63c576bef8168db10c83c49c26444ecbc68060fef078925a901c"
+dependencies = [
+ "base64ct",
+ "blake2",
+ "cpufeatures 0.3.1",
+ "password-hash",
+]
 
 [[package]]
 name = "array-init"
@@ -3160,6 +3182,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "blake2"
+version = "0.11.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "5b5d4d889834ee8ecfc0f8426ad30faf7cdcb10f741a8e6d7224d95325479f6f"
+dependencies = [
+ "digest 0.11.3",
+]
+
+[[package]]
 name = "blake3"
 version = "1.8.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3435,7 +3466,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c3613f74bd2eac03dad61bd53dbe620703d4371614fe0bc3b9f04dd36fe4e818"
 dependencies = [
  "cfg-if",
- "cipher",
+ "cipher 0.4.4",
  "cpufeatures 0.2.17",
 ]
 
@@ -3446,6 +3477,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "65c35e4b699c7e15ccbe7ee35c005e4fc0a278d22238a2857e6ce2dadeda1b06"
 dependencies = [
  "cfg-if",
+ "cipher 0.5.3",
  "cpufeatures 0.3.1",
  "rand_core 0.10.1",
 ]
@@ -3456,11 +3488,23 @@ version = "0.10.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "10cd79432192d1c0f4e1a0fef9527696cc039165d729fb41b3f4f4f354c2dc35"
 dependencies = [
- "aead",
+ "aead 0.5.2",
  "chacha20 0.9.1",
- "cipher",
- "poly1305",
+ "cipher 0.4.4",
+ "poly1305 0.8.0",
  "zeroize",
+]
+
+[[package]]
+name = "chacha20poly1305"
+version = "0.11.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9b89e1c441e926b9c82a8d023f6e1b7ae0adcfaa7d621814e4d60789bac751cb"
+dependencies = [
+ "aead 0.6.1",
+ "chacha20 0.10.2",
+ "cipher 0.5.3",
+ "poly1305 0.9.1",
 ]
 
 [[package]]
@@ -3520,8 +3564,19 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "773f3b9af64447d2ce9850330c473515014aa235e6a783b02db81ff39e4a3dad"
 dependencies = [
  "crypto-common 0.1.7",
- "inout",
+ "inout 0.1.4",
  "zeroize",
+]
+
+[[package]]
+name = "cipher"
+version = "0.5.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "45b4c992923b8e9b6bbf40cbc26a6e531c07c128d8baf2ec9ff67fddbfaf88b5"
+dependencies = [
+ "block-buffer 0.12.1",
+ "crypto-common 0.2.2",
+ "inout 0.2.6",
 ]
 
 [[package]]
@@ -4213,7 +4268,7 @@ version = "0.9.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0369ee1ad671834580515889b80f2ea915f23b8be8d0daa4bbaf2ac5c7590835"
 dependencies = [
- "cipher",
+ "cipher 0.4.4",
 ]
 
 [[package]]
@@ -5526,6 +5581,41 @@ name = "float_next_after"
 version = "2.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "37007738a80ea34f969af54a3390dd72cacdef654974cfd449c9f6f72dbaac10"
+
+[[package]]
+name = "fluent-bundle"
+version = "0.16.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "01203cb8918f5711e73891b347816d932046f95f54207710bda99beaeb423bf4"
+dependencies = [
+ "fluent-langneg",
+ "fluent-syntax",
+ "intl-memoizer",
+ "intl_pluralrules",
+ "rustc-hash 2.1.3",
+ "self_cell",
+ "smallvec",
+ "unic-langid",
+]
+
+[[package]]
+name = "fluent-langneg"
+version = "0.13.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7eebbe59450baee8282d71676f3bfed5689aeab00b27545e83e5f14b1195e8b0"
+dependencies = [
+ "unic-langid",
+]
+
+[[package]]
+name = "fluent-syntax"
+version = "0.12.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "54f0d287c53ffd184d04d8677f590f4ac5379785529e5e08b1c8083acdd5c198"
+dependencies = [
+ "memchr",
+ "thiserror 2.0.21",
+]
 
 [[package]]
 name = "fnv"
@@ -7159,6 +7249,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "inout"
+version = "0.2.6"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3a580c13f0ffc335ef42dd3f6b1a41b726051c5e1656d9a3aa6fddb3c5dfbbf9"
+dependencies = [
+ "hybrid-array",
+]
+
+[[package]]
 name = "inplace-vec-builder"
 version = "0.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -7176,6 +7275,25 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn 1.0.109",
+]
+
+[[package]]
+name = "intl-memoizer"
+version = "0.5.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "310da2e345f5eb861e7a07ee182262e94975051db9e4223e909ba90f392f163f"
+dependencies = [
+ "type-map",
+ "unic-langid",
+]
+
+[[package]]
+name = "intl_pluralrules"
+version = "7.0.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "078ea7b7c29a2b4df841a7f6ac8775ff6074020c6776d48491ce2268e068f972"
+dependencies = [
+ "unic-langid",
 ]
 
 [[package]]
@@ -8319,7 +8437,7 @@ dependencies = [
  "bevy_reflect",
  "bevy_time",
  "bytes",
- "chacha20poly1305",
+ "chacha20poly1305 0.10.1",
  "lightyear_connection",
  "lightyear_core",
  "lightyear_link",
@@ -10698,6 +10816,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "947f833aaa585cf12b8ec7c0476c98784c49f33b861376ffc84ed92adebf2aba"
 
 [[package]]
+name = "password-hash"
+version = "0.6.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "aab41826031698d6ffcd9cff78ef56ef998e39dc7e5067cdfebe373842d4723b"
+dependencies = [
+ "getrandom 0.4.3",
+ "phc",
+]
+
+[[package]]
 name = "paste"
 version = "1.0.15"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -10778,6 +10906,17 @@ checksum = "e9567389417feee6ce15dd6527a8a1ecac205ef62c2932bcf3d9f6fc5b78b414"
 dependencies = [
  "futures",
  "rustc_version",
+]
+
+[[package]]
+name = "phc"
+version = "0.6.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "44dc769b75f93afdddd8c7fa12d685292ddeff1e66f7f0f3a234cf1818afe892"
+dependencies = [
+ "base64ct",
+ "ctutils",
+ "getrandom 0.4.3",
 ]
 
 [[package]]
@@ -10915,7 +11054,17 @@ checksum = "8159bd90725d2df49889a078b54f4f79e87f1f8a8444194cdca81d38f5393abf"
 dependencies = [
  "cpufeatures 0.2.17",
  "opaque-debug",
- "universal-hash",
+ "universal-hash 0.5.1",
+]
+
+[[package]]
+name = "poly1305"
+version = "0.9.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "6e2d0073b297041425c7c3df6eb4792d598a15323fe63346852b092eca02904c"
+dependencies = [
+ "cpufeatures 0.3.1",
+ "universal-hash 0.6.1",
 ]
 
 [[package]]
@@ -10936,7 +11085,7 @@ dependencies = [
  "cfg-if",
  "cpufeatures 0.2.17",
  "opaque-debug",
- "universal-hash",
+ "universal-hash 0.5.1",
 ]
 
 [[package]]
@@ -14297,6 +14446,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "86a801b3cea342a06d468c8710662aa29e5e05e4f5c0d62f00bbb7f2ad7941c2"
 
 [[package]]
+name = "type-map"
+version = "0.5.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "cb30dbbd9036155e74adad6812e9898d03ec374946234fbcebd5dfc7b9187b90"
+dependencies = [
+ "rustc-hash 2.1.3",
+]
+
+[[package]]
 name = "typed-path"
 version = "0.13.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -14319,6 +14477,24 @@ name = "typewit"
 version = "1.15.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "214ca0b2191785cbc06209b9ca1861e048e39b5ba33574b3cedd58363d5bb5f6"
+
+[[package]]
+name = "unic-langid"
+version = "0.9.6"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a28ba52c9b05311f4f6e62d5d9d46f094bd6e84cb8df7b3ef952748d752a7d05"
+dependencies = [
+ "unic-langid-impl",
+]
+
+[[package]]
+name = "unic-langid-impl"
+version = "0.9.6"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "dce1bf08044d4b7a94028c93786f8566047edc11110595914de93362559bc658"
+dependencies = [
+ "tinystr",
+]
 
 [[package]]
 name = "unicode-general-category"
@@ -14367,6 +14543,16 @@ checksum = "fc1de2c688dc15305988b563c3854064043356019f97a4b46276fe734c4f07ea"
 dependencies = [
  "crypto-common 0.1.7",
  "subtle",
+]
+
+[[package]]
+name = "universal-hash"
+version = "0.6.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f4987bdc12753382e0bec4a65c50738ffaabc998b9cdd1f952fb5f39b0048a96"
+dependencies = [
+ "crypto-common 0.2.2",
+ "ctutils",
 ]
 
 [[package]]
@@ -14498,7 +14684,7 @@ checksum = "ba73ea9cf16a25df0c8caa16c51acb937d5712a8429db78a3ee29d5dcacd3a65"
 
 [[package]]
 name = "vane-2d-studio"
-version = "0.3.0-alpha.2"
+version = "1.0.0"
 dependencies = [
  "bevy_vello",
  "glam 0.33.12",
@@ -14507,7 +14693,7 @@ dependencies = [
 
 [[package]]
 name = "vane-anim"
-version = "0.3.0-alpha.2"
+version = "1.0.0"
 dependencies = [
  "glam 0.33.12",
  "serde",
@@ -14516,7 +14702,7 @@ dependencies = [
 
 [[package]]
 name = "vane-anim-studio"
-version = "0.3.0-alpha.2"
+version = "1.0.0"
 dependencies = [
  "glam 0.33.12",
  "serde",
@@ -14524,8 +14710,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "vane-architect"
+version = "1.0.0"
+dependencies = [
+ "glam 0.33.12",
+ "serde",
+]
+
+[[package]]
 name = "vane-asset-guid"
-version = "0.3.0-alpha.2"
+version = "1.0.0"
 dependencies = [
  "serde",
  "thiserror 2.0.21",
@@ -14533,7 +14727,7 @@ dependencies = [
 
 [[package]]
 name = "vane-audio"
-version = "0.3.0-alpha.2"
+version = "1.0.0"
 dependencies = [
  "audioadapter-buffers",
  "audionimbus",
@@ -14553,14 +14747,21 @@ dependencies = [
 
 [[package]]
 name = "vane-branding"
-version = "0.3.0-alpha.2"
+version = "1.0.0"
+dependencies = [
+ "serde",
+]
+
+[[package]]
+name = "vane-causal-debug"
+version = "1.0.0"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "vane-client-app"
-version = "0.3.0-alpha.2"
+version = "1.0.0"
 dependencies = [
  "anyhow",
  "bevy",
@@ -14599,7 +14800,7 @@ dependencies = [
 
 [[package]]
 name = "vane-client-linux"
-version = "0.3.0-alpha.2"
+version = "1.0.0"
 dependencies = [
  "anyhow",
  "tracing",
@@ -14613,7 +14814,7 @@ dependencies = [
 
 [[package]]
 name = "vane-client-windows"
-version = "0.3.0-alpha.2"
+version = "1.0.0"
 dependencies = [
  "anyhow",
  "tracing",
@@ -14628,7 +14829,7 @@ dependencies = [
 
 [[package]]
 name = "vane-coedit"
-version = "0.3.0-alpha.2"
+version = "1.0.0"
 dependencies = [
  "glam 0.33.12",
  "loro",
@@ -14639,15 +14840,41 @@ dependencies = [
 
 [[package]]
 name = "vane-data-asset"
-version = "0.3.0-alpha.2"
+version = "1.0.0"
 dependencies = [
  "serde",
  "thiserror 2.0.21",
 ]
 
 [[package]]
+name = "vane-deploy"
+version = "1.0.0"
+dependencies = [
+ "blake3",
+ "serde",
+ "serde_json",
+ "vane-protocol",
+]
+
+[[package]]
+name = "vane-export-cli"
+version = "1.0.0"
+dependencies = [
+ "serde_json",
+ "vane-pal",
+]
+
+[[package]]
+name = "vane-feel"
+version = "1.0.0"
+dependencies = [
+ "glam 0.33.12",
+ "serde",
+]
+
+[[package]]
 name = "vane-fovea"
-version = "0.3.0-alpha.2"
+version = "1.0.0"
 dependencies = [
  "bevy",
  "bytemuck",
@@ -14663,7 +14890,7 @@ dependencies = [
 
 [[package]]
 name = "vane-fracture"
-version = "0.3.0-alpha.2"
+version = "1.0.0"
 dependencies = [
  "glam 0.33.12",
  "serde",
@@ -14673,7 +14900,7 @@ dependencies = [
 
 [[package]]
 name = "vane-gameplay-kit"
-version = "0.3.0-alpha.2"
+version = "1.0.0"
 dependencies = [
  "base64 0.22.1",
  "bevy",
@@ -14700,7 +14927,7 @@ dependencies = [
 
 [[package]]
 name = "vane-gi-baker"
-version = "0.3.0-alpha.2"
+version = "1.0.0"
 dependencies = [
  "blake3",
  "bytemuck",
@@ -14719,8 +14946,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "vane-i18n"
+version = "1.0.0"
+dependencies = [
+ "fluent-bundle",
+ "serde",
+ "unic-langid",
+]
+
+[[package]]
 name = "vane-input"
-version = "0.3.0-alpha.2"
+version = "1.0.0"
 dependencies = [
  "bevy",
  "bevy_gilrs",
@@ -14731,7 +14967,7 @@ dependencies = [
 
 [[package]]
 name = "vane-lod"
-version = "0.3.0-alpha.2"
+version = "1.0.0"
 dependencies = [
  "bevy",
  "bytemuck",
@@ -14746,7 +14982,7 @@ dependencies = [
 
 [[package]]
 name = "vane-lookdev"
-version = "0.3.0-alpha.2"
+version = "1.0.0"
 dependencies = [
  "glam 0.33.12",
  "serde",
@@ -14754,7 +14990,7 @@ dependencies = [
 
 [[package]]
 name = "vane-mcp"
-version = "0.3.0-alpha.2"
+version = "1.0.0"
 dependencies = [
  "base64 0.22.1",
  "bevy",
@@ -14788,8 +15024,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "vane-migrate"
+version = "1.0.0"
+dependencies = [
+ "glam 0.33.12",
+ "serde",
+ "vane-vanebit",
+]
+
+[[package]]
 name = "vane-modeler"
-version = "0.3.0-alpha.2"
+version = "1.0.0"
 dependencies = [
  "fast-surface-nets",
  "glam 0.33.12",
@@ -14801,7 +15046,7 @@ dependencies = [
 
 [[package]]
 name = "vane-motion"
-version = "0.3.0-alpha.2"
+version = "1.0.0"
 dependencies = [
  "bevy",
  "bevy_tween",
@@ -14811,7 +15056,7 @@ dependencies = [
 
 [[package]]
 name = "vane-net"
-version = "0.3.0-alpha.2"
+version = "1.0.0"
 dependencies = [
  "aeronet_io",
  "bevy",
@@ -14840,7 +15085,7 @@ dependencies = [
 
 [[package]]
 name = "vane-nn"
-version = "0.3.0-alpha.2"
+version = "1.0.0"
 dependencies = [
  "blake3",
  "serde",
@@ -14851,7 +15096,7 @@ dependencies = [
 
 [[package]]
 name = "vane-node-script"
-version = "0.3.0-alpha.2"
+version = "1.0.0"
 dependencies = [
  "bevy_egui",
  "egui-snarl",
@@ -14861,7 +15106,7 @@ dependencies = [
 
 [[package]]
 name = "vane-npc-mind"
-version = "0.3.0-alpha.2"
+version = "1.0.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -14869,8 +15114,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "vane-pal"
+version = "1.0.0"
+dependencies = [
+ "serde",
+ "steamworks",
+]
+
+[[package]]
 name = "vane-pcg"
-version = "0.3.0-alpha.2"
+version = "1.0.0"
 dependencies = [
  "blake3",
  "glam 0.33.12",
@@ -14879,7 +15132,7 @@ dependencies = [
 
 [[package]]
 name = "vane-physics"
-version = "0.3.0-alpha.2"
+version = "1.0.0"
 dependencies = [
  "bevy",
  "big_space",
@@ -14893,7 +15146,7 @@ dependencies = [
 
 [[package]]
 name = "vane-planet"
-version = "0.3.0-alpha.2"
+version = "1.0.0"
 dependencies = [
  "anise",
  "bevy",
@@ -14911,8 +15164,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "vane-plugin-host"
+version = "1.0.0"
+dependencies = [
+ "serde",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "vane-prefab"
-version = "0.3.0-alpha.2"
+version = "1.0.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -14921,7 +15182,7 @@ dependencies = [
 
 [[package]]
 name = "vane-protocol"
-version = "0.3.0-alpha.2"
+version = "1.0.0"
 dependencies = [
  "biscuit-auth",
  "blake3",
@@ -14935,7 +15196,7 @@ dependencies = [
 
 [[package]]
 name = "vane-render"
-version = "0.3.0-alpha.2"
+version = "1.0.0"
 dependencies = [
  "bevy",
  "bevy_solari",
@@ -14952,8 +15213,27 @@ dependencies = [
 ]
 
 [[package]]
+name = "vane-replay"
+version = "1.0.0"
+dependencies = [
+ "glam 0.33.12",
+ "serde",
+]
+
+[[package]]
+name = "vane-repro"
+version = "1.0.0"
+dependencies = [
+ "blake3",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "zstd 0.14.5",
+]
+
+[[package]]
 name = "vane-rig"
-version = "0.3.0-alpha.2"
+version = "1.0.0"
 dependencies = [
  "glam 0.33.12",
  "serde",
@@ -14963,7 +15243,7 @@ dependencies = [
 
 [[package]]
 name = "vane-sandbox"
-version = "0.3.0-alpha.2"
+version = "1.0.0"
 dependencies = [
  "ciborium",
  "landlock",
@@ -14984,7 +15264,7 @@ dependencies = [
 
 [[package]]
 name = "vane-sequencer"
-version = "0.3.0-alpha.2"
+version = "1.0.0"
 dependencies = [
  "glam 0.33.12",
  "serde",
@@ -14993,7 +15273,7 @@ dependencies = [
 
 [[package]]
 name = "vane-server-app"
-version = "0.3.0-alpha.2"
+version = "1.0.0"
 dependencies = [
  "anyhow",
  "ed25519-dalek",
@@ -15019,7 +15299,7 @@ dependencies = [
 
 [[package]]
 name = "vane-server-linux"
-version = "0.3.0-alpha.2"
+version = "1.0.0"
 dependencies = [
  "anyhow",
  "tracing",
@@ -15030,7 +15310,7 @@ dependencies = [
 
 [[package]]
 name = "vane-server-windows"
-version = "0.3.0-alpha.2"
+version = "1.0.0"
 dependencies = [
  "anyhow",
  "tracing",
@@ -15041,7 +15321,7 @@ dependencies = [
 
 [[package]]
 name = "vane-shader-guard"
-version = "0.3.0-alpha.2"
+version = "1.0.0"
 dependencies = [
  "naga",
  "redb",
@@ -15054,8 +15334,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "vane-social"
+version = "1.0.0"
+dependencies = [
+ "chacha20poly1305 0.11.0",
+ "serde",
+ "thiserror 2.0.21",
+ "x25519-dalek",
+]
+
+[[package]]
 name = "vane-stream"
-version = "0.3.0-alpha.2"
+version = "1.0.0"
 dependencies = [
  "blake3",
  "bytes",
@@ -15085,7 +15375,7 @@ dependencies = [
 
 [[package]]
 name = "vane-stress-harness"
-version = "0.3.0-alpha.2"
+version = "1.0.0"
 dependencies = [
  "anyhow",
  "glam 0.33.12",
@@ -15103,7 +15393,7 @@ dependencies = [
 
 [[package]]
 name = "vane-studio-app"
-version = "0.3.0-alpha.2"
+version = "1.0.0"
 dependencies = [
  "bevy",
  "bevy_egui",
@@ -15122,44 +15412,59 @@ dependencies = [
  "vane-2d-studio",
  "vane-anim",
  "vane-anim-studio",
+ "vane-architect",
  "vane-asset-guid",
  "vane-audio",
  "vane-branding",
+ "vane-causal-debug",
  "vane-client-app",
  "vane-coedit",
  "vane-data-asset",
+ "vane-deploy",
+ "vane-feel",
  "vane-fracture",
  "vane-gameplay-kit",
+ "vane-gi-baker",
+ "vane-i18n",
  "vane-lookdev",
+ "vane-migrate",
  "vane-modeler",
  "vane-net",
  "vane-node-script",
+ "vane-pal",
  "vane-pcg",
  "vane-physics",
  "vane-planet",
+ "vane-plugin-host",
  "vane-prefab",
  "vane-protocol",
  "vane-render",
+ "vane-replay",
+ "vane-repro",
  "vane-rig",
  "vane-sequencer",
  "vane-server-app",
  "vane-shader-guard",
+ "vane-social",
  "vane-stream",
  "vane-terrain",
  "vane-traits",
  "vane-ui-theme",
  "vane-upscale",
  "vane-vanebit",
+ "vane-vault",
  "vane-volumetrics",
  "vane-voxel-gi",
  "vane-wasm-host",
+ "vane-xray",
  "wat",
  "wesl",
+ "x25519-dalek",
 ]
 
 [[package]]
 name = "vane-terrain"
-version = "0.3.0-alpha.2"
+version = "1.0.0"
 dependencies = [
  "bevy",
  "bevy_hanabi",
@@ -15177,7 +15482,7 @@ dependencies = [
 
 [[package]]
 name = "vane-traits"
-version = "0.3.0-alpha.2"
+version = "1.0.0"
 dependencies = [
  "thiserror 2.0.21",
  "vane-protocol",
@@ -15185,7 +15490,7 @@ dependencies = [
 
 [[package]]
 name = "vane-ui-theme"
-version = "0.3.0-alpha.2"
+version = "1.0.0"
 dependencies = [
  "bevy_egui",
  "vane-branding",
@@ -15193,7 +15498,7 @@ dependencies = [
 
 [[package]]
 name = "vane-upscale"
-version = "0.3.0-alpha.2"
+version = "1.0.0"
 dependencies = [
  "dlss_wgpu",
  "serde",
@@ -15201,7 +15506,7 @@ dependencies = [
 
 [[package]]
 name = "vane-vanebit"
-version = "0.3.0-alpha.2"
+version = "1.0.0"
 dependencies = [
  "blake3",
  "serde",
@@ -15212,7 +15517,7 @@ dependencies = [
 
 [[package]]
 name = "vane-vantage-linux"
-version = "0.3.0-alpha.2"
+version = "1.0.0"
 dependencies = [
  "anyhow",
  "tracing",
@@ -15225,7 +15530,7 @@ dependencies = [
 
 [[package]]
 name = "vane-vantage-windows"
-version = "0.3.0-alpha.2"
+version = "1.0.0"
 dependencies = [
  "anyhow",
  "tracing",
@@ -15238,8 +15543,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "vane-vault"
+version = "1.0.0"
+dependencies = [
+ "argon2",
+ "chacha20poly1305 0.11.0",
+ "serde",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "vane-voice-vrm"
-version = "0.3.0-alpha.2"
+version = "1.0.0"
 dependencies = [
  "bevy",
  "bevy_vrm1",
@@ -15255,7 +15570,7 @@ dependencies = [
 
 [[package]]
 name = "vane-volumetrics"
-version = "0.3.0-alpha.2"
+version = "1.0.0"
 dependencies = [
  "bevy",
  "bytemuck",
@@ -15272,7 +15587,7 @@ dependencies = [
 
 [[package]]
 name = "vane-voxel-gi"
-version = "0.3.0-alpha.2"
+version = "1.0.0"
 dependencies = [
  "bevy",
  "bytemuck",
@@ -15288,7 +15603,7 @@ dependencies = [
 
 [[package]]
 name = "vane-wasm-host"
-version = "0.3.0-alpha.2"
+version = "1.0.0"
 dependencies = [
  "blake3",
  "tracing",
@@ -15297,6 +15612,14 @@ dependencies = [
  "wasmtime",
  "wasmtime-wasi",
  "wat",
+]
+
+[[package]]
+name = "vane-xray"
+version = "1.0.0"
+dependencies = [
+ "glam 0.33.12",
+ "serde",
 ]
 
 [[package]]
@@ -17207,6 +17530,17 @@ name = "x11rb-protocol"
 version = "0.13.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ea6fc2961e4ef194dcbfe56bb845534d0dc8098940c7e5c012a258bfec6701bd"
+
+[[package]]
+name = "x25519-dalek"
+version = "3.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e7e8131a03190127fb2263afc72b322ecadae46b6ff8c6f399ff5d02f5559af6"
+dependencies = [
+ "curve25519-dalek",
+ "rand_core 0.10.1",
+ "zeroize",
+]
 
 [[package]]
 name = "x509-cert"

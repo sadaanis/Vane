@@ -1,0 +1,21 @@
+[package]
+name = "vane-export-cli"
+description = "Standalone multi-platform game exporter CLI (Windows, Linux, Android GameActivity, WebGL2/WebGPU, iOS zero-JIT Metal, and Native Rust escape hatch)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+publish = false
+
+[[bin]]
+name = "vane-export-cli"
+path = "src/main.rs"
+
+[dependencies]
+serde_json.workspace = true
+vane-pal.workspace = true
+
+[lints]
+workspace = true

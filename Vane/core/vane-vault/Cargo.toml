@@ -1,0 +1,19 @@
+[package]
+name = "vane-vault"
+description = "Encrypted .vanevault container (XChaCha20-Poly1305 + Argon2id KDF), offline-play manifest checks, and LAN mDNS discovery descriptor."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+publish = false
+
+[dependencies]
+argon2.workspace = true
+chacha20poly1305.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+
+[lints]
+workspace = true

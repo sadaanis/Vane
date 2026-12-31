@@ -37,19 +37,32 @@ tracing.workspace = true
 vane-2d-studio.workspace = true
 vane-anim.workspace = true
 vane-anim-studio.workspace = true
+vane-architect.workspace = true
 vane-asset-guid.workspace = true
+vane-causal-debug.workspace = true
 vane-coedit.workspace = true
 vane-data-asset.workspace = true
+vane-deploy.workspace = true
+vane-feel.workspace = true
 vane-fracture.workspace = true
+vane-i18n.workspace = true
 vane-lookdev.workspace = true
+vane-migrate.workspace = true
 vane-modeler.workspace = true
 vane-node-script.workspace = true
+vane-pal.workspace = true
 vane-pcg.workspace = true
+vane-plugin-host.workspace = true
 vane-prefab.workspace = true
+vane-replay.workspace = true
+vane-repro.workspace = true
 vane-rig.workspace = true
 vane-sequencer.workspace = true
+vane-social.workspace = true
 vane-upscale.workspace = true
 vane-vanebit.workspace = true
+vane-vault.workspace = true
+vane-xray.workspace = true
 vane-audio.workspace = true
 vane-branding.workspace = true
 vane-client-app.workspace = true
@@ -71,7 +84,9 @@ vane-wasm-host = { workspace = true, features = ["studio-dev-compiler"] }
 wesl.workspace = true
 
 [dev-dependencies]
+vane-gi-baker.workspace = true
 wat.workspace = true
+x25519-dalek.workspace = true
 
 [lints]
 workspace = true

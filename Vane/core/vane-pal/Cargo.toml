@@ -1,0 +1,22 @@
+[package]
+name = "vane-pal"
+description = "Platform Abstraction Layer (Windows, Linux, Android GameActivity, WebGL2/WebGPU, iOS Metal, and NDA-isolated console export plugin contract)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+publish = false
+
+[features]
+default = []
+# Opt-in Steamworks SDK integration (`steamworks 0.13.1`).
+steam = ["dep:steamworks"]
+
+[dependencies]
+serde.workspace = true
+steamworks = { workspace = true, optional = true }
+
+[lints]
+workspace = true

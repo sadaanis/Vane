@@ -8,6 +8,7 @@
 //! Strictly compiled ONLY into `Linux/Vane VANTAGE` and `Windows/Vane VANTAGE`, zero leakage into
 //! client or dedicated server binaries.
 
+pub mod bake_swarm;
 pub mod cwbvh;
 pub mod denoise_oidn;
 pub mod irradiance_grid;
@@ -20,6 +21,7 @@ use glam::Vec3;
 use thiserror::Error;
 use vane_shader_guard::{ShaderSourceKind, validate_untrusted_shader};
 
+pub use bake_swarm::{BakeTileJob, CompletedBakeTile, merge_bake_tiles, partition_bake_tiles};
 pub use cwbvh::SceneCwbvh;
 pub use denoise_oidn::denoise_hdr_lightmap_with_aov;
 pub use irradiance_grid::{

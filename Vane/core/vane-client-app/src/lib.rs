@@ -9,13 +9,17 @@ pub mod cache_manager;
 pub mod deep_link;
 pub mod discover;
 pub mod escape_drawer;
+pub mod hub;
 pub mod join_overlay;
 pub mod main_menu;
+pub mod overlay;
+pub mod panic_kill;
 pub mod quarantine_modal;
 pub mod revocations;
 pub mod server_browser;
 pub mod settings;
 pub mod slice;
+pub mod storage_manager;
 pub mod voidbreaker_audio;
 pub mod voidbreaker_campaign;
 pub mod voidbreaker_character;
@@ -40,16 +44,20 @@ pub use escape_drawer::{
     HOST_TOP_CAMERA_ORDER, HostOverlayCamera, clamp_guest_global_z_index,
     enforce_guest_ui_z_ceiling_system,
 };
+pub use hub::{ClientHubState, ClientPowerProfile, LibraryShelfItem, ModGateDecision};
 pub use join_overlay::{JoinOverlayState, JoinStage};
 pub use main_menu::{
     ClientShellMode, ClientShellState, MainMenuTab, NAV_RAIL_COLLAPSED_PX, NAV_RAIL_EXPANDED_PX,
     TOP_UTILITY_BAR_HEIGHT_PX, VaneClientUiPlugin,
 };
+pub use overlay::ClientOverlayState;
+pub use panic_kill::{PanicKillReceipt, execute_panic_worker_kill};
 pub use quarantine_modal::QuarantineModalState;
 pub use revocations::{DEFAULT_REVOCATION_POLL_INTERVAL, RevocationEnforcer};
 pub use server_browser::{ServerBrowserEntry, ServerTransportPath, StreamSourceBadge};
 pub use settings::{ClientSettingsState, GiTierPreset, SettingsCategory};
 pub use slice::{VaneClientConfig, parse_client_cli_args, run_vane_client};
+pub use storage_manager::ClientStorageManager;
 pub use vane_fovea::{
     AngularConeScheduler, CameraAngularPredictor, FoveaBandwidthBudget, FoveaRuntimeState,
     FoveaZone, VaneFoveaPlugin, VaneVrsBackend,

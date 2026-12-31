@@ -4,24 +4,38 @@ members = [
     "Vane/core/vane-2d-studio",
     "Vane/core/vane-anim",
     "Vane/core/vane-anim-studio",
+    "Vane/core/vane-architect",
     "Vane/core/vane-asset-guid",
     "Vane/core/vane-branding",
+    "Vane/core/vane-causal-debug",
     "Vane/core/vane-coedit",
     "Vane/core/vane-data-asset",
+    "Vane/core/vane-deploy",
+    "Vane/core/vane-export-cli",
+    "Vane/core/vane-feel",
     "Vane/core/vane-fracture",
+    "Vane/core/vane-i18n",
     "Vane/core/vane-lookdev",
+    "Vane/core/vane-migrate",
     "Vane/core/vane-modeler",
     "Vane/core/vane-node-script",
+    "Vane/core/vane-pal",
     "Vane/core/vane-pcg",
+    "Vane/core/vane-plugin-host",
     "Vane/core/vane-protocol",
     "Vane/core/vane-prefab",
+    "Vane/core/vane-replay",
+    "Vane/core/vane-repro",
     "Vane/core/vane-rig",
     "Vane/core/vane-sequencer",
+    "Vane/core/vane-social",
     "Vane/core/vane-traits",
     "Vane/core/vane-nn",
     "Vane/core/vane-npc-mind",
     "Vane/core/vane-upscale",
     "Vane/core/vane-vanebit",
+    "Vane/core/vane-vault",
+    "Vane/core/vane-xray",
     "Vane/core/vane-wasm-host",
     "Vane/core/vane-sandbox",
     "Vane/core/vane-physics",
@@ -62,7 +76,7 @@ exclude = [
 ]
 
 [workspace.package]
-version = "0.3.0-alpha.2"
+version = "1.0.0"
 edition = "2024"
 rust-version = "1.97.1"
 license = "AGPL-3.0-or-later"
@@ -74,21 +88,34 @@ homepage = "https://vane.sadaani.com"
 vane-2d-studio = { path = "Vane/core/vane-2d-studio" }
 vane-anim = { path = "Vane/core/vane-anim" }
 vane-anim-studio = { path = "Vane/core/vane-anim-studio" }
+vane-architect = { path = "Vane/core/vane-architect" }
 vane-asset-guid = { path = "Vane/core/vane-asset-guid" }
 vane-branding = { path = "Vane/core/vane-branding" }
+vane-causal-debug = { path = "Vane/core/vane-causal-debug" }
 vane-coedit = { path = "Vane/core/vane-coedit" }
 vane-data-asset = { path = "Vane/core/vane-data-asset" }
+vane-deploy = { path = "Vane/core/vane-deploy" }
+vane-feel = { path = "Vane/core/vane-feel" }
 vane-fracture = { path = "Vane/core/vane-fracture" }
+vane-i18n = { path = "Vane/core/vane-i18n" }
 vane-lookdev = { path = "Vane/core/vane-lookdev" }
+vane-migrate = { path = "Vane/core/vane-migrate" }
 vane-modeler = { path = "Vane/core/vane-modeler" }
 vane-nn = { path = "Vane/core/vane-nn" }
 vane-node-script = { path = "Vane/core/vane-node-script" }
 vane-npc-mind = { path = "Vane/core/vane-npc-mind" }
+vane-pal = { path = "Vane/core/vane-pal" }
 vane-pcg = { path = "Vane/core/vane-pcg" }
+vane-plugin-host = { path = "Vane/core/vane-plugin-host" }
 vane-prefab = { path = "Vane/core/vane-prefab" }
+vane-replay = { path = "Vane/core/vane-replay" }
+vane-repro = { path = "Vane/core/vane-repro" }
 vane-rig = { path = "Vane/core/vane-rig" }
 vane-sequencer = { path = "Vane/core/vane-sequencer" }
+vane-social = { path = "Vane/core/vane-social" }
 vane-upscale = { path = "Vane/core/vane-upscale" }
+vane-vault = { path = "Vane/core/vane-vault" }
+vane-xray = { path = "Vane/core/vane-xray" }
 vane-protocol = { path = "Vane/core/vane-protocol" }
 vane-traits = { path = "Vane/core/vane-traits" }
 vane-vanebit = { path = "Vane/core/vane-vanebit" }
@@ -121,6 +148,11 @@ vane-motion = { path = "Vane/core/vane-motion" }
 aeronet_io = "0.22.0"
 anise = { version = "0.9.6", default-features = false }
 anyhow = "1.0"
+argon2 = "0.6.0"
+chacha20poly1305 = "0.11.0"
+fluent-bundle = "0.16.0"
+steamworks = "0.13.1"
+x25519-dalek = { version = "3.0.0", features = ["static_secrets"] }
 audioadapter-buffers = "5.2"
 audionimbus = { version = "0.18.0", features = ["auto-install"] }
 base64 = "0.22"

@@ -1,0 +1,20 @@
+[package]
+name = "vane-repro"
+description = "Editor-only <= 40 KB deterministic Repro Capsules (vane://repro/), Edit-the-Past Time-Travel, Ghost-Play Swarms, and unsaved playtest share links."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+publish = false
+
+[dependencies]
+blake3.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+zstd.workspace = true
+
+[lints]
+workspace = true

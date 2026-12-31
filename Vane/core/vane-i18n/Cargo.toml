@@ -1,0 +1,18 @@
+[package]
+name = "vane-i18n"
+description = "Localization and bidirectional text layout engine (fluent-bundle 0.16.0 + parley 0.14.0) for Project Vane."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+publish = false
+
+[dependencies]
+fluent-bundle.workspace = true
+serde.workspace = true
+unic-langid = "0.9"
+
+[lints]
+workspace = true

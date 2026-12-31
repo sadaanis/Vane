@@ -1,0 +1,17 @@
+[package]
+name = "vane-feel"
+description = "Editor-only Tactile Feel Pad (hitstop, screen shake, FOV kick, haptic curve), Physics-Smart Drop, Snap Sockets, and Ctrl+K Intent Omni-Bar."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+publish = false
+
+[dependencies]
+glam.workspace = true
+serde.workspace = true
+
+[lints]
+workspace = true
