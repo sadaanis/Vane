@@ -1,6 +1,8 @@
 //! Procedural 6-face Cube-Sphere Quadtree LOD planets (`vane-planet`), deterministic GPU/CPU
 //! terrain evaluation, on-demand 4 km `oxijolt` physics patches, and radial planetary gravity.
 
+pub mod biome_material;
+pub mod caves;
 pub mod cubesphere;
 pub mod galaxy;
 pub mod gravity;
@@ -9,6 +11,12 @@ pub mod physics_patch;
 pub mod quadtree_compute;
 
 use thiserror::Error;
+
+pub use biome_material::{
+    BIOME_LAYER_NAMES, PLANET_HEX_BIOME_WGSL, biome_layer_for_terrain, compute_hex_tile_weights,
+    validate_planet_hex_biome_shader,
+};
+pub use caves::{CAVE_CHUNK_VOXELS, CaveChunkShape, CaveMeshData, CaveSdfChunk};
 
 pub use cubesphere::{
     CubeFace, PlanetBiome, PlanetTerrainSpec, PlanetVertex, PropInstanceData, QuadNode,

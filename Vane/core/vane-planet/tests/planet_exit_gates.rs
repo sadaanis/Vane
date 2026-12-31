@@ -12,9 +12,11 @@ use vane_physics::{
     VanePhysicsWorld, VaneTransform, VaneVelocity,
 };
 use vane_planet::{
-    CubeFace, CubesphereComputeEvaluator, PhysicsPatchConfig, PlanetBiome, PlanetGravityWell,
-    PlanetTerrainSpec, PlanetaryPhysicsPatchStreamer, QuadNode, QuadtreeLodConfig,
+    BIOME_LAYER_NAMES, CaveSdfChunk, CubeFace, CubesphereComputeEvaluator, PLANET_HEX_BIOME_WGSL,
+    PhysicsPatchConfig, PlanetBiome, PlanetGravityWell, PlanetTerrainSpec,
+    PlanetaryPhysicsPatchStreamer, QuadNode, QuadtreeLodConfig, compute_hex_tile_weights,
     eval_surface_height_m, scatter_patch_props, select_lod_patches, validate_planet_compute_shader,
+    validate_planet_hex_biome_shader,
 };
 
 #[test]
@@ -294,4 +296,70 @@ fn orbit_to_planet_bubble_handoff_preserves_velocity_and_position() {
         .offset_from_anchor(VaneCellCoord::ZERO, VANE_GRID_CELL_EDGE_F64);
     assert!((after - before).length() < 1e-6);
     assert!((receipt.velocity_after.linear - receipt.velocity_before.linear).length() < 1e-5);
+}
+
+#[test]
+fn quadtree_20_level_subdivision_and_gpu_cpu_2cm_parity() {
+    let earth_spec = PlanetTerrainSpec {
+        seed: 0x0045_4152_5448_3230,
+        radius_m: 6_371_000.0,
+        amplitude_m: 4_200.0,
+        noise_freq: 3.5,
+        biome: PlanetBiome::AridCanyon,
+    };
+    let observer_near_surface = DVec3::new(0.0, 6_371_002.0, 0.0);
+    let patches = select_lod_patches(
+        &earth_spec,
+        observer_near_surface,
+        QuadtreeLodConfig {
+            max_depth: 20,
+            split_ratio: 0.44,
+            patch_grid_res: 33,
+        },
+    );
+    let deepest = patches.iter().map(|n| n.depth).max().unwrap_or(0);
+    assert!(
+        deepest >= 18,
+        "Earth-scale world should subdivide to >= 18 levels near surface, got {deepest}"
+    );
+    let finest_node = patches
+        .iter()
+        .max_by_key(|n| n.depth)
+        .copied()
+        .expect("at least one deepest patch");
+
+    let gpu = CubesphereComputeEvaluator::new_headless().expect("headless wgpu compute");
+    let max_delta = gpu
+        .measure_cpu_gpu_max_delta_m(&earth_spec, &finest_node, 33)
+        .expect("level-20 gpu parity");
+    assert!(
+        max_delta < 0.02,
+        "Level {deepest} GPU/CPU height delta {max_delta:.6} m must stay < 2 cm on {}",
+        gpu.adapter_name()
+    );
+}
+
+#[test]
+fn sdf_cave_carving_16_cubed_under_4ms_and_hex_biome_shader_guard() {
+    assert_eq!(BIOME_LAYER_NAMES.len(), 8);
+    assert_ne!(PLANET_HEX_BIOME_WGSL, "");
+    validate_planet_hex_biome_shader().expect("planet_hex_biome.wgsl passes vane-shader-guard");
+
+    let weights = compute_hex_tile_weights(Vec2::new(0.37, 0.61));
+    let w_sum: f32 = weights.iter().map(|(_, w)| *w).sum();
+    assert!((w_sum - 1.0).abs() < 1e-4, "hex weights sum={w_sum}");
+
+    let mut chunk = CaveSdfChunk::generate(0xCAFE_BABE_1234_5678, [2, -1, 4], 1.0);
+    let initial_mesh = chunk.extract_mesh();
+    assert_ne!(initial_mesh.positions.len(), 0);
+
+    let t0 = Instant::now();
+    chunk.carve_sphere(Vec3::new(9.0, 9.0, 9.0), 3.6);
+    let carved_mesh = chunk.extract_mesh();
+    let carve_ms = t0.elapsed().as_secs_f64() * 1000.0;
+    assert_ne!(carved_mesh.indices.len(), 0);
+    assert!(
+        carve_ms < 4.0,
+        "16^3 cave carve + SurfaceNets extract took {carve_ms:.2} ms (limit < 4.0 ms)"
+    );
 }

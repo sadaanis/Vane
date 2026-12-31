@@ -3,6 +3,7 @@
 //! (`vane-local-volumes`).
 
 pub mod atmosphere_bind;
+pub mod atmosphere_lut;
 pub mod clouds;
 pub mod fog_patch_26670;
 pub mod local_volumes;
@@ -11,6 +12,11 @@ use bevy::prelude::*;
 use thiserror::Error;
 
 pub use atmosphere_bind::{ActiveAtmosphereBinding, PlanetaryAtmosphereParams};
+pub use atmosphere_lut::{
+    ATMOSPHERE_LUT_WGSL, AtmosphereLutParams, AtmosphereLutResult, GpuAtmosphereLutBaker,
+    analytic_planet_eclipse_on_ring, analytic_ring_shadow_factor, starfield_washout_factor,
+    validate_atmosphere_lut_shader,
+};
 pub use clouds::{
     CLOUDS_RAYMARCH_WGSL, CloudRaymarchResult, CloudTopology, GpuCloudsRaymarcher,
     VaneCloudsConfig, validate_clouds_shader,

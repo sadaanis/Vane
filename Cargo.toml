@@ -111,6 +111,7 @@ ebur128 = "0.1.11"
 ed25519-dalek = { version = "3.0", features = ["rand_core"] }
 egui_dock = { version = "=0.21.1", features = ["serde"] }
 fastcdc = "5.0.0"
+fast-surface-nets = "0.2"
 firewheel = { version = "0.15.0", default-features = false, features = ["std", "bevy", "all_nodes", "scheduled_events", "tracing", "glam-33"] }
 glam = { version = "0.33.2", features = ["serde"] }
 h3 = "0.0.8"

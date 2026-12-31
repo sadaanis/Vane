@@ -15,9 +15,18 @@ pub mod quarantine_modal;
 pub mod server_browser;
 pub mod settings;
 pub mod slice;
+pub mod voidbreaker_audio;
+pub mod voidbreaker_campaign;
+pub mod voidbreaker_character;
+pub mod voidbreaker_cloud_lut;
+pub mod voidbreaker_combat;
 pub mod voidbreaker_hud;
+pub mod voidbreaker_materials;
+pub mod voidbreaker_multiplayer;
 pub mod voidbreaker_planet_lod;
 pub mod voidbreaker_play;
+pub mod voidbreaker_polish;
+pub mod voidbreaker_sandbox;
 pub mod voidbreaker_sector;
 pub mod voidbreaker_universe;
 pub mod watchdog;
@@ -64,9 +73,45 @@ pub use vane_voxel_gi::{
     AnisoMipLevel, GpuAtomicVoxelizer, GpuVoxelConeTracer, StaticVoxelBrickBlob, VaneVoxelGiPlugin,
     VoxelClipmapCascade, VoxelGiRuntimeState,
 };
-pub use voidbreaker_hud::render_voidbreaker_hud;
+pub use voidbreaker_audio::{
+    AdaptiveMusicMatrix, CommsTransmission, MusicIntensityTier, RadioDspState, VisemeCue,
+    VisemeTimeline, VoiceDspBus, VoidbreakerAudioState, VrmVisemeWeights,
+};
+pub use voidbreaker_campaign::{
+    CampaignAct, CampaignEnding, ControllerAction, CutsceneSequencer, DualSenseTelemetry,
+    InputDeviceKind, LocaleCode, VoidbreakerCampaignState, glyph_for_action, localize_act_title,
+};
+pub use voidbreaker_character::{
+    PlayerLocomotionMode, ShipInteriorPhysics, VoidbreakerCharacterState, VoidbreakerQaConfig,
+};
+pub use voidbreaker_combat::{
+    FpsCombatState, HullPart, MultiToolMode, PowerTriangle, SpaceCombatState, WeaponSlot,
+};
+pub use voidbreaker_hud::{VoidbreakerHudRefs, render_voidbreaker_hud};
+pub use voidbreaker_materials::{
+    BlackHoleMaterial, BlackHoleUniforms, EntryPlasmaMaterial, EntryPlasmaUniforms,
+    HexShieldMaterial, HexShieldUniforms, PlanetOceanMaterial, PlanetOceanUniforms,
+    PlanetTerrainMaterial, PlanetTerrainUniforms, SkyboxUniforms, StarCatalogMaterial,
+    StarCatalogUniforms, ThrusterPlumeMaterial, ThrusterPlumeUniforms, VoidbreakerSkyboxMaterial,
+    VolumetricCloudMaterial, VolumetricCloudUniforms,
+};
+pub use voidbreaker_multiplayer::{
+    AcePilotBatchEvaluator, AoiRoomManager, AoiTier, E2eeDirectMessage, MultiplayerMode,
+    PortalHopRecord, RollbackSoakReport, SHIP_ROLLBACK_WIRE_BYTES, ShipRollbackState,
+    VoidbreakerMultiplayerState, run_64_client_rollback_soak, spatial_voice_gain,
+};
 pub use voidbreaker_planet_lod::{PlanetLodManager, VanePlanetLodPlugin};
 pub use voidbreaker_play::{VaneVoidbreakerPlayPlugin, VoidbreakerArenaState};
+pub use voidbreaker_polish::{
+    ModAssetOverride, ModLayerManifest, PSO_MANIFEST_MAGIC, PhotoModeState, PsoHitchTelemetry,
+    PsoManifest, PsoPipelineEntry, REPLAY_CAPSULE_MAX_BYTES, ReplayCapsule, ReplayKeyframe,
+    ResolvedModStack, UpscalerBackend, UpscalerQuality, VoidbreakerPolishState,
+    detect_default_upscaler, resolve_and_verify_mod_stack,
+};
+pub use voidbreaker_sandbox::{
+    BiomeGrammar, DiscoveryRecord, GalaxyDiscoveryAtlas, OutpostModuleKind, PlacedOutpostModule,
+    ResourceWallet, SandboxBiomeKind, VoidbreakerSandboxState, WeatherFrontKind, WeatherState,
+};
 pub use voidbreaker_sector::{VanePlanetSectorPlugin, VoidbreakerSectorState};
 pub use voidbreaker_universe::UniverseOrigin;
 pub use watchdog::{DegradationTier, PerformanceWatchdog, VaneWatchdogPlugin, WatchdogConfig};

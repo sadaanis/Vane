@@ -34,14 +34,26 @@ impl Default for PlanetaryAtmosphereParams {
     }
 }
 
-/// Active Bevy resource holding the nearest planet's atmosphere parameters.
+/// Active Bevy resource holding up to the nearest two planetary body atmospheres.
 #[derive(Resource, Debug, Clone, Default)]
 pub struct ActiveAtmosphereBinding {
-    /// Currently bound planetary atmosphere descriptor (`None` in deep interstellar void).
+    /// Nearest planetary atmosphere descriptor (`None` in deep interstellar void).
     pub active: Option<PlanetaryAtmosphereParams>,
+    /// Second-nearest planetary or moon atmosphere descriptor (`None` if out of SOI).
+    pub secondary: Option<PlanetaryAtmosphereParams>,
 }
 
 impl ActiveAtmosphereBinding {
+    /// Updates both nearest celestial body atmosphere descriptors simultaneously.
+    pub fn set_nearest_two(
+        &mut self,
+        primary: Option<PlanetaryAtmosphereParams>,
+        secondary: Option<PlanetaryAtmosphereParams>,
+    ) {
+        self.active = primary;
+        self.secondary = secondary;
+    }
+
     /// Binds an atmosphere explicitly from `vane:game/world-volumetrics/set-planet-atmosphere`.
     pub fn set_planet_atmosphere(
         &mut self,

@@ -28,6 +28,10 @@ use vane_physics::{
 
 /// Runtime startup configuration for the native Vane Client.
 #[derive(Debug, Clone)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "CLI startup configuration flags for headless, loopback, Voidbreaker, and fullscreen"
+)]
 pub struct VaneClientConfig {
     /// Run without opening a GPU/window surface (ideal for automated CI verification).
     pub headless: bool,
@@ -42,6 +46,10 @@ pub struct VaneClientConfig {
     pub startup_deep_link: Option<crate::deep_link::VaneDeepLink>,
     /// Launch directly into playable *Vane: Voidbreaker* 6-DoF Kharos Canyon flight mode.
     pub launch_voidbreaker: bool,
+    /// Open the native window in borderless fullscreen mode.
+    pub fullscreen: bool,
+    /// Optional directory where automated visual-QA screenshots are captured and saved.
+    pub qa_capture_dir: Option<String>,
 }
 
 impl Default for VaneClientConfig {
@@ -53,12 +61,14 @@ impl Default for VaneClientConfig {
             embedded_loopback_peer: true,
             startup_deep_link: None,
             launch_voidbreaker: false,
+            fullscreen: false,
+            qa_capture_dir: None,
         }
     }
 }
 
-/// Parses `--headless`, `--voidbreaker`, `--smoke-frames <N>`, and `vane://...` CLI arguments
-/// into [`VaneClientConfig`].
+/// Parses `--headless`, `--voidbreaker`, `--fullscreen`, `--qa-capture-dir <DIR>`,
+/// `--smoke-frames <N>`, and `vane://...` CLI arguments into [`VaneClientConfig`].
 pub fn parse_client_cli_args(args: &[String]) -> VaneClientConfig {
     let mut cfg = VaneClientConfig::default();
     if args.iter().any(|a| a == "--headless") {
@@ -67,6 +77,12 @@ pub fn parse_client_cli_args(args: &[String]) -> VaneClientConfig {
     if args.iter().any(|a| a == "--voidbreaker") {
         cfg.launch_voidbreaker = true;
         "Vane: Voidbreaker — Kharos Canyon Sector".clone_into(&mut cfg.window_title);
+    }
+    if args.iter().any(|a| a == "--fullscreen") {
+        cfg.fullscreen = true;
+    }
+    if let Some(pair) = args.windows(2).find(|w| w[0] == "--qa-capture-dir") {
+        cfg.qa_capture_dir = Some(pair[1].clone());
     }
     if let Some(pair) = args.windows(2).find(|w| w[0] == "--smoke-frames")
         && let Ok(n) = pair[1].parse::<u32>()
@@ -183,6 +199,13 @@ pub fn run_vane_client(config: VaneClientConfig) -> anyhow::Result<()> {
                     primary_window: Some(Window {
                         title: config.window_title.clone(),
                         resolution: (1280, 720).into(),
+                        mode: if config.fullscreen {
+                            bevy::window::WindowMode::BorderlessFullscreen(
+                                bevy::window::MonitorSelection::Primary,
+                            )
+                        } else {
+                            bevy::window::WindowMode::Windowed
+                        },
                         present_mode: bevy::window::PresentMode::AutoVsync,
                         ..default()
                     }),
@@ -193,10 +216,15 @@ pub fn run_vane_client(config: VaneClientConfig) -> anyhow::Result<()> {
         );
     }
 
-    app.insert_resource(Time::<Fixed>::from_hz(FIXED_PHYSICS_HZ))
+    app.init_resource::<bevy::transform::StaticTransformOptimizations>()
+        .insert_resource(Time::<Fixed>::from_hz(FIXED_PHYSICS_HZ))
         .insert_resource(FrameLimit {
             remaining: config.smoke_frames,
             elapsed_frames: 0,
+        })
+        .insert_resource(crate::voidbreaker_character::VoidbreakerQaConfig {
+            capture_dir: config.qa_capture_dir.clone(),
+            ..default()
         })
         .add_plugins((
             ClientPlugins { tick_duration },
@@ -211,11 +239,15 @@ pub fn run_vane_client(config: VaneClientConfig) -> anyhow::Result<()> {
             VaneAudioPlugin {
                 headless: config.headless,
             },
+            vane_voice_vrm::VaneVoiceVrmPlugin {
+                mount_vrm1_plugins: !config.headless,
+            },
             crate::main_menu::VaneClientUiPlugin {
                 headless: config.headless,
                 startup_deep_link: config.startup_deep_link.clone(),
             },
             crate::voidbreaker_sector::VanePlanetSectorPlugin,
+            vane_volumetrics::VaneVolumetricsPlugin,
             crate::voidbreaker_play::VaneVoidbreakerPlayPlugin {
                 headless: config.headless,
             },

@@ -119,6 +119,14 @@ pub fn render_settings_view(ui: &mut egui::Ui, settings: &mut ClientSettingsStat
                 ui.selectable_value(&mut settings.gi_tier, GiTierPreset::Balanced, "Balanced");
                 ui.selectable_value(&mut settings.gi_tier, GiTierPreset::Ultra, "Ultra");
             });
+            ui.horizontal(|ui| {
+                ui.label("Temporal Upscaler:");
+                status_badge(
+                    ui,
+                    "Intel XeSS (Arc Default) · DLSS 4 · FSR 4 · TAAU",
+                    COLOR_ACCENT_PRIMARY,
+                );
+            });
         }
         SettingsCategory::Audio => {
             ui.label(heading("Lock-Free Firewheel + Steam Audio"));

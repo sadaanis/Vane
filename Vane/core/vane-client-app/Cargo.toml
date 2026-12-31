@@ -43,10 +43,14 @@ bevy = { workspace = true, features = [
 ] }
 bevy_egui.workspace = true
 bevy_hanabi.workspace = true
+bevy_vrm1.workspace = true
 glam.workspace = true
 iroh.workspace = true
 leafwing-input-manager.workspace = true
 lightyear.workspace = true
+redb.workspace = true
+serde.workspace = true
+serde_json.workspace = true
 thiserror.workspace = true
 tracing.workspace = true
 vane-audio.workspace = true

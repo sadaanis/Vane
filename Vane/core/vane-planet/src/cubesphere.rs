@@ -115,7 +115,7 @@ pub struct QuadNode {
 /// Quadtree LOD subdivision tuning parameters.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct QuadtreeLodConfig {
-    /// Maximum subdivision depth (`0..=10`).
+    /// Maximum subdivision depth (`0..=20`; `20` achieves `< 0.5 m` spacing on Earth-scale worlds).
     pub max_depth: u8,
     /// Target screen-space geometric error ratio (`chord_m / distance_m` split threshold).
     pub split_ratio: f32,
@@ -320,18 +320,35 @@ fn eval_ridged4(seed_lo: u32, seed_hi: u32, dir: Vec3, freq: f32) -> f32 {
 pub fn eval_surface_height_m(spec: &PlanetTerrainSpec, dir: Vec3) -> f32 {
     let unit = dir.normalize();
     let (seed_lo, seed_hi) = spec.seed_words();
+    let cont = eval_fbm4(
+        seed_lo.wrapping_add(4099),
+        seed_hi,
+        unit,
+        spec.noise_freq * 0.28,
+    );
     let base = eval_fbm4(seed_lo, seed_hi, unit, spec.noise_freq);
     let ridge = eval_ridged4(seed_lo, seed_hi, unit, spec.noise_freq * 1.75);
 
     let h_norm = match spec.biome {
         PlanetBiome::AridCanyon => {
-            let plateau = (base * 5.0 + 0.5).floor() * 0.2;
-            let canyon = (1.0 - base.abs() * 3.5).max(0.0);
-            (plateau * 0.55 + ridge * 0.45) - canyon * 0.65
+            let mesa = base * 0.72 + (base * 12.566_371).sin() * 0.055;
+            let canyon = (1.0 - (cont * 2.4).abs()).max(0.0);
+            let ridge_peak = (ridge - 0.35).max(0.0);
+            (mesa + (ridge_peak * ridge_peak) * 1.1) - (canyon * canyon) * 0.68
         }
-        PlanetBiome::OceanicArchipelago => base * 0.8 + (ridge - 0.35) * 0.45,
-        PlanetBiome::VolcanicBasalt => (ridge - 0.4) * 1.25 + base * 0.3,
-        PlanetBiome::IceMoon => base * 0.4 + (ridge - 0.55).max(0.0) * 0.9,
+        PlanetBiome::OceanicArchipelago => {
+            let highland_mask = (cont * 1.8 + 0.35).clamp(0.0, 1.0);
+            let peak = (ridge - 0.32).max(0.0);
+            cont * 1.15 + base * 0.35 + (peak * peak) * 1.45 * highland_mask
+        }
+        PlanetBiome::VolcanicBasalt => {
+            let peak = (ridge - 0.38).max(0.0);
+            (peak * peak) * 1.85 + cont * 0.45 + base * 0.25 - 0.15
+        }
+        PlanetBiome::IceMoon => {
+            let peak = (ridge - 0.52).max(0.0);
+            cont * 0.35 + base * 0.22 + (peak * peak) * 1.75
+        }
     };
     h_norm * spec.amplitude_m
 }
@@ -388,8 +405,9 @@ pub fn select_lod_patches(
         let surface_pt = center_dir.as_dvec3() * f64::from(spec.radius_m);
         let dist_m = (camera_local_pos - surface_pt).length().max(1.0);
         let ratio = f64::from(chord_m) / dist_m;
+        let max_depth = config.max_depth.min(20);
 
-        if depth < config.max_depth && ratio > f64::from(config.split_ratio) {
+        if depth < max_depth && ratio > f64::from(config.split_ratio) {
             let half = uv_size * 0.5;
             stack.push((face, depth + 1, uv_min, half));
             stack.push((face, depth + 1, uv_min + Vec2::new(half, 0.0), half));

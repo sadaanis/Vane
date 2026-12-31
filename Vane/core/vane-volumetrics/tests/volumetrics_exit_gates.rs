@@ -10,9 +10,12 @@ use glam::Vec3;
 use vane_physics::VaneBigPosition;
 use vane_planet::PlanetGravityWell;
 use vane_volumetrics::{
-    ActiveAtmosphereBinding, CloudTopology, GpuCloudsRaymarcher, LocalFroxelGrid, VaneCloudsConfig,
+    ATMOSPHERE_LUT_WGSL, ActiveAtmosphereBinding, AtmosphereLutParams, CloudTopology,
+    GpuAtmosphereLutBaker, GpuCloudsRaymarcher, LocalFroxelGrid, PlanetaryAtmosphereParams,
+    VaneCloudsConfig, analytic_planet_eclipse_on_ring, analytic_ring_shadow_factor,
     blackbody_kelvin_to_hdr_rgb, integrate_volumetric_fog_patched,
-    integrate_volumetric_fog_upstream_buggy, validate_clouds_shader, validate_fog_patch_shader,
+    integrate_volumetric_fog_upstream_buggy, starfield_washout_factor,
+    validate_atmosphere_lut_shader, validate_clouds_shader, validate_fog_patch_shader,
     validate_froxel_shader,
 };
 
@@ -119,4 +122,91 @@ fn atmosphere_binding_gpu_clouds_and_froxel_smoke_carving() {
         dens_after < dens_before * 0.25,
         "carve_smoke_volume must excavate >75% smoke at blast center: before={dens_before}, after={dens_after}"
     );
+}
+
+#[test]
+fn atmosphere_lut_rayleigh_mie_ozone_starfield_washout_and_ring_shadows() {
+    assert_ne!(ATMOSPHERE_LUT_WGSL, "");
+    validate_atmosphere_lut_shader().expect("atmosphere_lut.wgsl passes vane-shader-guard");
+
+    let baker = GpuAtmosphereLutBaker::new_headless().expect("headless atmosphere LUT baker");
+    let lut = baker
+        .bake_transmittance_sky_lut(32, 16, &AtmosphereLutParams::default())
+        .expect("GPU atmosphere LUT bake");
+    assert_eq!(lut.texels.len(), 32 * 16);
+    assert!(
+        lut.texels.iter().any(|px| px[2] > px[0] * 0.9),
+        "Rayleigh LUT should exhibit sky scatter radiance on {0}",
+        lut.adapter_name
+    );
+
+    // Day sky washes out stars (< 0.15) while night sky & orbital vacuum retain stars (~1.0)
+    let day_surface = starfield_washout_factor(50.0, 4_500.0, 0.85);
+    let night_surface = starfield_washout_factor(50.0, 4_500.0, -0.35);
+    let high_orbit = starfield_washout_factor(8_000.0, 4_500.0, 0.85);
+    assert!(day_surface < 0.15, "day_surface={day_surface}");
+    assert!((night_surface - 1.0).abs() < 1e-5);
+    assert!((high_orbit - 1.0).abs() < 1e-5);
+
+    // Analytic ray-plane ring shadow onto surface & ray-sphere eclipse onto ring plane
+    let center = Vec3::ZERO;
+    let ring_shadow = analytic_ring_shadow_factor(
+        Vec3::new(0.0, 12_000.0, 0.0),
+        center,
+        Vec3::Y,
+        18_000.0,
+        34_000.0,
+        Vec3::new(0.85, -0.38, 0.0),
+    );
+    assert!((0.25..1.0).contains(&ring_shadow));
+
+    let eclipsed_ring =
+        analytic_planet_eclipse_on_ring(Vec3::new(-22_000.0, 0.0, 0.0), center, 12_000.0, Vec3::X);
+    let sunlit_ring =
+        analytic_planet_eclipse_on_ring(Vec3::new(22_000.0, 0.0, 0.0), center, 12_000.0, Vec3::X);
+    assert!(eclipsed_ring < 0.20, "eclipsed_ring={eclipsed_ring}");
+    assert!((sunlit_ring - 1.0).abs() < 1e-5);
+
+    // Dual-planet nearest-2 tracking
+    let mut binding = ActiveAtmosphereBinding::default();
+    let p1 = PlanetaryAtmosphereParams::default();
+    let p2 = PlanetaryAtmosphereParams {
+        center: Vec3::new(50_000.0, 0.0, 0.0),
+        surface_radius_m: 4_000.0,
+        atmosphere_top_m: 6_200.0,
+        ..Default::default()
+    };
+    binding.set_nearest_two(Some(p1), Some(p2));
+    assert!(binding.active.is_some() && binding.secondary.is_some());
+}
+
+#[test]
+fn spherical_clouds_beer_powder_blue_noise_8frame_reprojection() {
+    validate_clouds_shader().expect("upgraded clouds_raymarch.wgsl passes vane-shader-guard");
+    let raymarcher = GpuCloudsRaymarcher::new_headless().expect("headless clouds raymarcher");
+    let mut prev: Option<Vec<[f32; 4]>> = None;
+    for frame in 0..8_u32 {
+        let cfg = VaneCloudsConfig {
+            topology: CloudTopology::SphericalShell,
+            planet_radius_m: 12_000.0,
+            altitude_min_m: 1_200.0,
+            altitude_max_m: 3_400.0,
+            coverage: 0.68,
+            density: 0.08,
+            temporal_frame: frame,
+            ..Default::default()
+        };
+        let res = raymarcher
+            .raymarch_half_res_reprojected(
+                64,
+                32,
+                Vec3::new(0.0, 12_500.0, 0.0),
+                &cfg,
+                prev.as_deref(),
+            )
+            .expect("half-res temporal cloud raymarch");
+        assert_eq!(res.samples.len(), 32 * 16);
+        assert!(res.mean_transmittance > 0.0 && res.mean_transmittance <= 1.0);
+        prev = Some(res.samples);
+    }
 }

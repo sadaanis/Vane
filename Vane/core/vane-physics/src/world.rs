@@ -54,6 +54,18 @@ impl VanePhysicsWorld {
         self.origin_offset
     }
 
+    /// Updates the uniform gravity vector inside this physics world (e.g. toggling `1.0 G` /
+    /// `0.0 G` artificial gravity inside a walkable starship interior).
+    ///
+    /// # Errors
+    /// Returns [`PhysicsError::Oxijolt`] if `oxijolt` rejects the gravity vector.
+    pub fn set_gravity(&mut self, gravity: Vec3) -> Result<(), PhysicsError> {
+        self.inner
+            .set_gravity(gravity.into())
+            .map_err(oxijolt::error::Error::from)?;
+        Ok(())
+    }
+
     /// Registers and spawns a rigid body inside `oxijolt` for `spec.logical_id`.
     ///
     /// # Errors

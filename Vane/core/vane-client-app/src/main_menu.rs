@@ -32,7 +32,7 @@ use crate::join_overlay::{JoinOverlayState, JoinStage, render_join_overlay};
 use crate::quarantine_modal::{QuarantineModalState, render_quarantine_modal};
 use crate::server_browser::{ServerBrowserEntry, default_server_entries, render_server_browser};
 use crate::settings::{ClientSettingsState, render_settings_view};
-use crate::voidbreaker_hud::render_voidbreaker_hud;
+use crate::voidbreaker_hud::{VoidbreakerHudRefs, render_voidbreaker_hud};
 use crate::voidbreaker_play::VoidbreakerArenaState;
 use crate::voidbreaker_sector::VoidbreakerSectorState;
 use crate::voidbreaker_universe::UniverseOrigin;
@@ -275,6 +275,22 @@ fn reconcile_host_actions(
     }
 }
 
+/// Bundled optional Voidbreaker resources keeping `render_client_ui_shell` strictly under Bevy's 16-param cap.
+#[derive(bevy::ecs::system::SystemParam)]
+struct VoidbreakerUiResources<'w> {
+    arena: Option<ResMut<'w, VoidbreakerArenaState>>,
+    sector: Option<Res<'w, VoidbreakerSectorState>>,
+    universe: Option<ResMut<'w, UniverseOrigin>>,
+    char_state: Option<Res<'w, crate::voidbreaker_character::VoidbreakerCharacterState>>,
+    space_combat: Option<Res<'w, crate::voidbreaker_combat::SpaceCombatState>>,
+    fps_combat: Option<Res<'w, crate::voidbreaker_combat::FpsCombatState>>,
+    sandbox: Option<Res<'w, crate::voidbreaker_sandbox::VoidbreakerSandboxState>>,
+    audio: Option<Res<'w, crate::voidbreaker_audio::VoidbreakerAudioState>>,
+    campaign: Option<Res<'w, crate::voidbreaker_campaign::VoidbreakerCampaignState>>,
+    multiplayer: Option<Res<'w, crate::voidbreaker_multiplayer::VoidbreakerMultiplayerState>>,
+    polish: Option<Res<'w, crate::voidbreaker_polish::VoidbreakerPolishState>>,
+}
+
 #[expect(
     clippy::too_many_lines,
     reason = "Unified top-bar, collapsible nav rail, main stage, and host overlay pass in one egui frame"
@@ -285,9 +301,7 @@ fn render_client_ui_shell(
     mut join_overlay: ResMut<JoinOverlayState>,
     mut escape_drawer: ResMut<EscapeDrawerState>,
     mut quarantine_modal: ResMut<QuarantineModalState>,
-    mut arena: Option<ResMut<VoidbreakerArenaState>>,
-    sector: Option<Res<VoidbreakerSectorState>>,
-    mut universe: Option<ResMut<UniverseOrigin>>,
+    mut vb: VoidbreakerUiResources,
 ) {
     let Ok(ctx) = contexts.ctx_mut() else {
         return;
@@ -437,12 +451,27 @@ fn render_client_ui_shell(
         && !escape_drawer.open
         && quarantine_modal.active_incident.is_none()
         && let (Some(arena_state), Some(sector_state), Some(universe_state)) = (
-            arena.as_deref_mut(),
-            sector.as_deref(),
-            universe.as_deref_mut(),
+            vb.arena.as_deref_mut(),
+            vb.sector.as_deref(),
+            vb.universe.as_deref_mut(),
         )
     {
-        render_voidbreaker_hud(ctx, arena_state, sector_state, universe_state);
+        render_voidbreaker_hud(
+            ctx,
+            arena_state,
+            sector_state,
+            universe_state,
+            VoidbreakerHudRefs {
+                char_state: vb.char_state.as_deref(),
+                space_combat: vb.space_combat.as_deref(),
+                fps_combat: vb.fps_combat.as_deref(),
+                sandbox: vb.sandbox.as_deref(),
+                audio: vb.audio.as_deref(),
+                campaign: vb.campaign.as_deref(),
+                multiplayer: vb.multiplayer.as_deref(),
+                polish: vb.polish.as_deref(),
+            },
+        );
     }
 
     // 5. Isolated Host Overlays (always strictly above creator UI layers)

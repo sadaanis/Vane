@@ -10,21 +10,28 @@ use bevy::camera::visibility::RenderLayers;
 use bevy::core_pipeline::tonemapping::Tonemapping;
 use bevy::ecs::system::SystemParam;
 use bevy::input::mouse::AccumulatedMouseMotion;
+use bevy::light::AtmosphereEnvironmentMapLight;
+use bevy::light::atmosphere::ScatteringMedium;
+use bevy::pbr::{AtmosphereMode, AtmosphereSettings};
 use bevy::post_process::bloom::Bloom;
 use bevy::prelude::*;
+use bevy::render::view::Msaa;
 use bevy::window::{CursorGrabMode, CursorOptions, PrimaryWindow};
 use bevy_egui::PrimaryEguiContext;
 use bevy_hanabi::{
     Attribute, ColorBlendMask, ColorBlendMode, ColorOverLifetimeModifier, EffectAsset,
     EffectSpawner, HanabiPlugin, LinearDragModifier, Module, ParticleEffect, SetAttributeModifier,
-    SetPositionSphereModifier, ShapeDimension, SimulationSpace, SpawnerSettings,
+    SetPositionSphereModifier, ShapeDimension, SimulationSpace, SizeOverLifetimeModifier,
+    SpawnerSettings,
 };
 use glam::DVec3;
 use vane_branding::tokens::{ACCENT_HOVER, ACCENT_PRIMARY};
 use vane_physics::{
-    VaneBodyKind, VaneCollider, VanePhysicsBody, VanePhysicsWorld, VaneTransform, VaneVelocity,
+    VANE_GRID_CELL_EDGE_F64, VaneBodyKind, VaneCellCoord, VaneCollider, VanePhysicsBody,
+    VanePhysicsWorld, VaneTransform, VaneVelocity,
 };
 use vane_planet::hash3_u32;
+use vane_volumetrics::starfield_washout_factor;
 
 use crate::escape_drawer::EscapeDrawerState;
 use crate::main_menu::{ClientShellMode, ClientShellState};
@@ -33,9 +40,14 @@ pub use crate::voidbreaker_hud::render_voidbreaker_hud;
 use crate::voidbreaker_hud::{
     OffscreenChevron, ProjectedCelestial, RadarContact, RadarContactKind,
 };
+use crate::voidbreaker_materials::{
+    EntryPlasmaMaterial, EntryPlasmaUniforms, PlanetOceanMaterial, PlanetTerrainMaterial,
+    SkyboxUniforms, StarCatalogMaterial, StarCatalogUniforms, ThrusterPlumeMaterial,
+    ThrusterPlumeUniforms, VoidbreakerSkyboxMaterial, VolumetricCloudMaterial,
+};
 use crate::voidbreaker_planet_lod::{
     PlanetLodManager, VanePlanetLodPlugin, sample_body_surface_radius_m,
-    spawn_star_system_celestials, update_planet_lod_and_atmosphere,
+    spawn_star_system_celestials, update_planet_lod_and_atmosphere, update_planetary_surface_props,
 };
 use crate::voidbreaker_sector::VoidbreakerSectorState;
 use crate::voidbreaker_universe::{
@@ -120,6 +132,108 @@ pub fn supercruise_target_speed_mps(
     let target_funnel = (rem * 0.85).clamp(min_sc, max_sc);
     let well_funnel = (nearest_body_dist_m.max(min_sc / 1.15) * 1.15).clamp(min_sc, max_sc);
     target_funnel.min(well_funnel).clamp(min_sc, max_sc)
+}
+
+/// Five-stage seamless Space-to-Surface planetary entry progression.
+#[repr(u8)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum PlanetaryEntryStage {
+    /// Outside any planet's 3x atmosphere Sphere of Influence.
+    #[default]
+    DeepSpace = 0,
+    /// Rotating planet SOI handoff shell (`atmo_height < agl <= 3 * atmo_height`).
+    SoiHandoff = 1,
+    /// Upper atmosphere exponential drag deceleration & aero alignment.
+    AtmosphericDrag = 2,
+    /// Peak bow-shock convective heating (`sqrt(rho) * v^3`) plasma sheath.
+    BowShockPlasma = 3,
+    /// Volumetric spherical cloud deck punch & canopy streaks.
+    CloudPunch = 4,
+    /// Final surface canyon approach (`agl <= 250 m`) with 4 km `oxijolt` terrain collider.
+    SurfaceApproach = 5,
+}
+
+impl PlanetaryEntryStage {
+    /// Compact cockpit visor designation for the active entry stage.
+    #[must_use]
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::DeepSpace => "SPACE",
+            Self::SoiHandoff => "SOI",
+            Self::AtmosphericDrag => "DRAG",
+            Self::BowShockPlasma => "PLASMA",
+            Self::CloudPunch => "CLOUDS",
+            Self::SurfaceApproach => "LANDING",
+        }
+    }
+}
+
+/// Pure deterministic evaluator for 5-stage planetary entry (`stage`, `rho`, `plasma_intensity`,
+/// `cloud_punch_intensity`, `landing_dust_intensity`).
+#[must_use]
+pub fn evaluate_planetary_entry_stage(
+    agl_m: f32,
+    speed_mps: f32,
+    atmo_height_m: f32,
+) -> (PlanetaryEntryStage, f32, f32, f32, f32) {
+    let rho = atmospheric_density_kg_m3(agl_m, atmo_height_m);
+    let heat_flux = rho.sqrt() * speed_mps.max(0.0).powi(3);
+    let plasma_intensity = ((heat_flux - 2.6e7) / 6.5e7).clamp(0.0, 1.0);
+
+    let cloud_min = atmo_height_m * 0.25;
+    let cloud_max = atmo_height_m * 0.60;
+    let cloud_punch_intensity = if atmo_height_m > 1.0 && agl_m >= cloud_min && agl_m <= cloud_max {
+        let mid = f32::midpoint(cloud_min, cloud_max);
+        let half_span = (0.5 * (cloud_max - cloud_min)).max(1.0);
+        (1.0 - ((agl_m - mid).abs() / half_span)).clamp(0.0, 1.0)
+    } else {
+        0.0
+    };
+
+    let landing_dust_intensity = if agl_m <= 80.0 {
+        (1.0 - (agl_m.max(0.0) / 80.0)).clamp(0.0, 1.0)
+    } else {
+        0.0
+    };
+
+    let stage = if atmo_height_m <= 1.0 || agl_m > atmo_height_m * 3.0 {
+        PlanetaryEntryStage::DeepSpace
+    } else if agl_m > atmo_height_m {
+        PlanetaryEntryStage::SoiHandoff
+    } else if agl_m <= 250.0 {
+        PlanetaryEntryStage::SurfaceApproach
+    } else if plasma_intensity >= 0.15 {
+        PlanetaryEntryStage::BowShockPlasma
+    } else if cloud_punch_intensity >= 0.20 {
+        PlanetaryEntryStage::CloudPunch
+    } else {
+        PlanetaryEntryStage::AtmosphericDrag
+    };
+
+    (
+        stage,
+        rho,
+        plasma_intensity,
+        cloud_punch_intensity,
+        landing_dust_intensity,
+    )
+}
+
+/// Additive HDR bow-shock plasma compression sheath attached to the player starfighter nose.
+#[derive(Component)]
+pub struct BowShockPlasmaShell;
+
+/// Wingtip atmospheric condensation ribbon (`MeshMaterial3d<StandardMaterial>` on `VoidbreakerShipVisualRig`).
+#[derive(Component)]
+pub struct VoidbreakerWingtipContrail;
+
+/// Radial hypersonic atmospheric / Supercruise speed-streak filament parented to `VoidbreakerCamera`.
+#[derive(Component)]
+pub struct VoidbreakerSpeedStreak {
+    /// Base local offset `(x, y)` inside the camera frustum.
+    pub base_xy: [f32; 2],
+    /// Phase offset `[0, 1]` for scrolling streaks past the cockpit canopy.
+    pub phase: f32,
 }
 
 /// Marker for entities belonging to the pre-match vertical-slice backdrop so they despawn cleanly
@@ -249,6 +363,20 @@ pub struct VoidbreakerArenaState {
     pub nearest_body_kind: String,
     /// `true` when flying inside a planet's atmospheric shell.
     pub in_atmosphere: bool,
+    /// Active 5-stage planetary atmospheric entry phase.
+    pub entry_stage: PlanetaryEntryStage,
+    /// Local exponential air density `rho(h)` (`kg/m^3`).
+    pub atmo_density_kg_m3: f32,
+    /// Bow-shock plasma convective heating intensity `[0.0, 1.0]`.
+    pub plasma_intensity: f32,
+    /// Volumetric cloud deck punch-through intensity `[0.0, 1.0]`.
+    pub cloud_punch_intensity: f32,
+    /// Surface thruster landing dust wash intensity `[0.0, 1.0]`.
+    pub landing_dust_intensity: f32,
+    /// Daylight starfield washout factor `[0.04, 1.0]` (`1.0` = deep space).
+    pub starfield_washout: f32,
+    /// `true` while the on-demand 4 km `oxijolt` planetary terrain collider is active.
+    pub terrain_collider_active: bool,
     /// Remaining plasma cannon fire cooldown (`s`).
     pub fire_cooldown: f32,
     /// Remaining reticle hit-marker flash duration (`s`).
@@ -335,6 +463,13 @@ impl Default for VoidbreakerArenaState {
             nearest_body_name: "Kharos Prime".to_owned(),
             nearest_body_kind: "Arid Canyon World".to_owned(),
             in_atmosphere: false,
+            entry_stage: PlanetaryEntryStage::DeepSpace,
+            atmo_density_kg_m3: 0.0,
+            plasma_intensity: 0.0,
+            cloud_punch_intensity: 0.0,
+            landing_dust_intensity: 0.0,
+            starfield_washout: 1.0,
+            terrain_collider_active: false,
             fire_cooldown: 0.0,
             hit_marker_timer: 0.0,
             shield_regen_delay: 0.0,
@@ -370,7 +505,7 @@ impl Default for VoidbreakerArenaState {
 }
 
 impl VoidbreakerArenaState {
-    fn push_toast(&mut self, msg: impl Into<String>, secs: f32) {
+    pub(crate) fn push_toast(&mut self, msg: impl Into<String>, secs: f32) {
         self.toast_text = Some(msg.into());
         self.toast_timer = secs;
     }
@@ -386,6 +521,19 @@ impl Plugin for VaneVoidbreakerPlayPlugin {
     fn build(&self, app: &mut App) {
         app.add_plugins(VanePlanetLodPlugin);
         app.init_resource::<VoidbreakerArenaState>();
+        app.init_resource::<crate::voidbreaker_character::VoidbreakerCharacterState>();
+        app.init_resource::<crate::voidbreaker_character::InteriorNodeCache>();
+        app.init_resource::<crate::voidbreaker_character::VoidbreakerQaConfig>();
+        app.init_resource::<crate::voidbreaker_combat::SpaceCombatState>();
+        app.init_resource::<crate::voidbreaker_combat::FpsCombatState>();
+        app.init_resource::<crate::voidbreaker_sandbox::VoidbreakerSandboxState>();
+        app.init_resource::<crate::voidbreaker_audio::VoidbreakerAudioState>();
+        app.init_resource::<crate::voidbreaker_campaign::VoidbreakerCampaignState>();
+        app.init_resource::<crate::voidbreaker_multiplayer::VoidbreakerMultiplayerState>();
+        app.init_resource::<crate::voidbreaker_polish::VoidbreakerPolishState>();
+        if let Ok(int_phys) = crate::voidbreaker_character::ShipInteriorPhysics::build_default() {
+            app.insert_resource(int_phys);
+        }
         if !self.headless {
             if !app.is_plugin_added::<HanabiPlugin>() {
                 app.add_plugins(HanabiPlugin);
@@ -397,7 +545,22 @@ impl Plugin for VaneVoidbreakerPlayPlugin {
                     handle_hyperdrive_jump,
                     step_floating_origin_rebase,
                     step_voidbreaker_flight,
+                    crate::voidbreaker_character::bind_interior_scene_nodes,
+                    crate::voidbreaker_character::step_character_locomotion_and_interior,
+                    crate::voidbreaker_combat::step_voidbreaker_combat_g4,
+                    crate::voidbreaker_sandbox::step_voidbreaker_sandbox_g5,
+                    (
+                        crate::voidbreaker_audio::step_voidbreaker_audio_g6,
+                        crate::voidbreaker_campaign::step_voidbreaker_campaign_g7,
+                        crate::voidbreaker_multiplayer::step_voidbreaker_multiplayer_g8,
+                        crate::voidbreaker_polish::step_voidbreaker_polish_g9,
+                    )
+                        .chain(),
+                    crate::voidbreaker_character::drive_visual_qa_capture,
+                    crate::voidbreaker_combat::sync_combat_viewmodel_and_rigs,
+                    crate::voidbreaker_sandbox::sync_sandbox_node_visibility,
                     update_planet_lod_and_atmosphere,
+                    update_planetary_surface_props,
                     step_voidbreaker_combat,
                     step_voidbreaker_fx,
                 )
@@ -548,6 +711,10 @@ fn build_thruster_hanabi_effect() -> EffectAsset {
     let init_life = SetAttributeModifier::new(Attribute::LIFETIME, module.lit(0.28));
     let update_drag = LinearDragModifier::new(module.lit(2.4));
 
+    let mut size_gradient = bevy_hanabi::Gradient::new();
+    size_gradient.add_key(0.0, Vec3::splat(0.11));
+    size_gradient.add_key(1.0, Vec3::splat(0.008));
+
     EffectAsset::new(512, SpawnerSettings::rate(140.0.into()), module)
         .with_name("voidbreaker_thruster_plume")
         .with_simulation_space(SimulationSpace::Local)
@@ -560,14 +727,113 @@ fn build_thruster_hanabi_effect() -> EffectAsset {
             blend: ColorBlendMode::Overwrite,
             mask: ColorBlendMask::RGBA,
         })
+        .render(SizeOverLifetimeModifier {
+            gradient: size_gradient,
+            screen_space_size: false,
+        })
+}
+
+/// Bundled asset storages used while spawning star systems, planets, ships, and VFX.
+#[derive(SystemParam)]
+pub struct VoidbreakerSpawnAssets<'w> {
+    /// Mesh asset storage.
+    pub meshes: ResMut<'w, Assets<Mesh>>,
+    /// Standard PBR material asset storage.
+    pub materials: ResMut<'w, Assets<StandardMaterial>>,
+    /// Image/texture asset storage.
+    pub images: ResMut<'w, Assets<Image>>,
+    /// GPU Hanabi particle effect asset storage.
+    pub effects: ResMut<'w, Assets<EffectAsset>>,
+    /// Custom WESL planetary terrain material storage.
+    pub terrain_mats: ResMut<'w, Assets<PlanetTerrainMaterial>>,
+    /// Custom WESL spherical volumetric cloud material storage.
+    pub cloud_mats: ResMut<'w, Assets<VolumetricCloudMaterial>>,
+    /// Custom WESL animated ocean material storage.
+    pub ocean_mats: ResMut<'w, Assets<PlanetOceanMaterial>>,
+    /// Custom WESL atmospheric entry plasma material storage.
+    pub plasma_mats: ResMut<'w, Assets<EntryPlasmaMaterial>>,
+    /// Custom WESL pinch-free cosmic skybox material storage.
+    pub skybox_mats: ResMut<'w, Assets<VoidbreakerSkyboxMaterial>>,
+    /// Custom WESL radial-Gaussian star/nebula catalog material storage.
+    pub catalog_mats: ResMut<'w, Assets<StarCatalogMaterial>>,
+    /// Custom WESL additive Mach-diamond starfighter thruster plume material storage.
+    pub thruster_mats: ResMut<'w, Assets<ThrusterPlumeMaterial>>,
+    /// Bevy atmospheric scattering medium storage.
+    pub scattering_media: ResMut<'w, Assets<ScatteringMedium>>,
 }
 
 #[derive(SystemParam)]
-struct VoidbreakerSpawnAssets<'w> {
-    meshes: ResMut<'w, Assets<Mesh>>,
-    materials: ResMut<'w, Assets<StandardMaterial>>,
-    images: ResMut<'w, Assets<Image>>,
-    effects: ResMut<'w, Assets<EffectAsset>>,
+struct FlightVfxParams<'w, 's> {
+    plasma_mats: ResMut<'w, Assets<EntryPlasmaMaterial>>,
+    thruster_mats: ResMut<'w, Assets<ThrusterPlumeMaterial>>,
+    contrail_q: Query<
+        'w,
+        's,
+        (&'static mut Transform, &'static mut Visibility),
+        (
+            With<VoidbreakerWingtipContrail>,
+            Without<BowShockPlasmaShell>,
+            Without<VoidbreakerSpeedStreak>,
+            Without<VoidbreakerPlayerShip>,
+            Without<VoidbreakerCamera>,
+            Without<VoidbreakerFarCamera>,
+            Without<VoidbreakerShipVisualRig>,
+            Without<VoidbreakerThrusterPlume>,
+            Without<SkyDomeFollower>,
+            Without<FarCelestialProxy>,
+            Without<SpaceAsteroid>,
+            Without<VoidbreakerDrone>,
+        ),
+    >,
+    streak_q: Query<
+        'w,
+        's,
+        (
+            &'static VoidbreakerSpeedStreak,
+            &'static mut Transform,
+            &'static mut Visibility,
+        ),
+        (
+            Without<VoidbreakerWingtipContrail>,
+            Without<BowShockPlasmaShell>,
+            Without<VoidbreakerPlayerShip>,
+            Without<VoidbreakerCamera>,
+            Without<VoidbreakerFarCamera>,
+            Without<VoidbreakerShipVisualRig>,
+            Without<VoidbreakerThrusterPlume>,
+            Without<SkyDomeFollower>,
+            Without<FarCelestialProxy>,
+            Without<SpaceAsteroid>,
+            Without<VoidbreakerDrone>,
+        ),
+    >,
+}
+
+fn align_arena_spawn_pose(arena: &mut VoidbreakerArenaState, universe: &UniverseOrigin) {
+    let cell = VaneCellCoord::new(
+        universe.origin_cell[0],
+        universe.origin_cell[1],
+        universe.origin_cell[2],
+    );
+    let ship_render = universe
+        .ship_big_pos
+        .offset_from_anchor(cell, VANE_GRID_CELL_EDGE_F64)
+        .as_vec3();
+    let home_render = universe
+        .bodies
+        .get(1)
+        .map_or(Vec3::new(0.0, -40_000.0, -70_000.0), |b| {
+            universe.world_to_render(b.world_pos)
+        });
+    let to_home = (home_render - ship_render).normalize_or(Vec3::NEG_Z);
+    let radial_up = (-to_home).normalize_or(Vec3::Y);
+    // Aim over the sunlit planet limb so ocean bays, cloud towers, and starlight fill frame 1.
+    let aim_dir = (to_home + radial_up * 0.62).normalize_or(Vec3::NEG_Z);
+    let look_tf = Transform::IDENTITY.looking_to(aim_dir, radial_up);
+    arena.ship_pos = ship_render;
+    arena.ship_rot = look_tf.rotation;
+    arena.ship_vel = aim_dir * 140.0;
+    arena.speed_mps = 140.0;
 }
 
 #[derive(SystemParam)]
@@ -633,6 +899,9 @@ struct FlightCameraQueries<'w, 's> {
             Without<VoidbreakerPlayerShip>,
             Without<VoidbreakerShipVisualRig>,
             Without<VoidbreakerThrusterPlume>,
+            Without<BowShockPlasmaShell>,
+            Without<VoidbreakerWingtipContrail>,
+            Without<VoidbreakerSpeedStreak>,
             Without<SpaceAsteroid>,
             Without<VoidbreakerDrone>,
         ),
@@ -668,6 +937,7 @@ fn sync_voidbreaker_arena(
             active: true,
             ..Default::default()
         };
+        align_arena_spawn_pose(&mut arena, &universe);
         arena.push_toast(
             "KHAROS REACH // B PULSE DRIVE · TAB STAR MAP · MOUSE LOCKED FOR FLIGHT",
             5.0,
@@ -679,16 +949,13 @@ fn sync_voidbreaker_arena(
             &mut universe,
             &mut lod,
             &mut sector,
-            &mut assets.meshes,
-            &mut assets.materials,
-            &mut assets.images,
+            &asset_server,
+            &mut assets,
         );
         spawn_player_camera_sky_and_raiders(
             &mut commands,
             &asset_server,
-            &mut assets.meshes,
-            &mut assets.materials,
-            &mut assets.effects,
+            &mut assets,
             &arena,
             &universe,
         );
@@ -724,9 +991,7 @@ fn sync_voidbreaker_arena(
 fn spawn_player_camera_sky_and_raiders(
     commands: &mut Commands,
     asset_server: &AssetServer,
-    meshes: &mut Assets<Mesh>,
-    materials: &mut Assets<StandardMaterial>,
-    effects: &mut Assets<EffectAsset>,
+    assets: &mut VoidbreakerSpawnAssets,
     arena: &VoidbreakerArenaState,
     universe: &UniverseOrigin,
 ) {
@@ -737,24 +1002,26 @@ fn spawn_player_camera_sky_and_raiders(
     let near_layer = RenderLayers::layer(NEAR_RENDER_LAYER_IDX);
 
     // 1. Far-Frustum Space Skybox Stack:
-    //    (a) NASA SVS 8K Deep Star Map BC6H (`42.67 MiB`),
-    //    (b) Screaming Brain Studios Blue Nebula CC0,
-    //    (c) Real HYG v4.4 (8,192 stars) + OpenNGC (1,024 deep-sky objects) catalog overlay.
+    //    (a) NASA SVS 8K Deep Star Map BC6H + 3D directional FBM nebula (pinch-free equirectangular lookup),
+    //    (b) Real HYG v4.4 (8,192 stars) + OpenNGC (1,024 deep-sky objects) soft radial-Gaussian catalog overlay.
     let starmap_tex: Handle<Image> =
         asset_server.load("assets/textures/skybox/starmap_2020_8k_bc6h.ktx2");
-    let nebula_tex: Handle<Image> =
-        asset_server.load("assets/textures/skybox/sbs_blue_nebula_01.ktx2");
     let hyg_stars = load_hyg_star_catalog();
     let ngc_nebulae = load_openngc_nebula_catalog();
 
-    let starmap_mesh = meshes.add(Sphere::new(9.0e7).mesh().uv(64, 32));
-    let starmap_mat = materials.add(StandardMaterial {
-        base_color: Color::WHITE,
-        base_color_texture: Some(starmap_tex),
-        emissive: LinearRgba::rgb(1.35, 1.38, 1.50),
-        unlit: true,
-        cull_mode: None,
-        ..default()
+    #[expect(clippy::cast_precision_loss, reason = "Low 8-bit seed phase fits f32")]
+    let sky_seed_phase = ((universe.system_seed & 0xFF) as f32) * 0.05;
+    let starmap_mesh = assets.meshes.add(
+        Sphere::new(9.0e7)
+            .mesh()
+            .ico(4)
+            .unwrap_or_else(|_| Sphere::new(9.0e7).mesh().uv(64, 32)),
+    );
+    let starmap_mat = assets.skybox_mats.add(VoidbreakerSkyboxMaterial {
+        uniforms: SkyboxUniforms {
+            washout_time: Vec4::new(1.0, 0.0, sky_seed_phase, 0.0),
+        },
+        starmap_tex,
     });
     commands.spawn((
         VoidbreakerEntity,
@@ -765,38 +1032,16 @@ fn spawn_player_camera_sky_and_raiders(
         Transform::IDENTITY,
     ));
 
-    let nebula_mesh = meshes.add(Sphere::new(8.6e7).mesh().uv(48, 24));
-    let nebula_mat = materials.add(StandardMaterial {
-        base_color: Color::srgba(0.28, 0.44, 0.70, 0.22),
-        base_color_texture: Some(nebula_tex),
-        emissive: LinearRgba::rgb(0.08, 0.14, 0.26),
-        alpha_mode: AlphaMode::Add,
-        unlit: true,
-        cull_mode: None,
-        ..default()
-    });
-    commands.spawn((
-        VoidbreakerEntity,
-        SkyDomeFollower,
-        far_layer.clone(),
-        Mesh3d(nebula_mesh),
-        MeshMaterial3d(nebula_mat),
-        Transform::from_rotation(Quat::from_euler(EulerRot::XYZ, 0.35, 0.85, 0.2)),
-    ));
-
-    let catalog_mesh = meshes.add(build_catalog_sky_mesh(
+    let catalog_mesh = assets.meshes.add(build_catalog_sky_mesh(
         8.2e7,
         &hyg_stars,
         &ngc_nebulae,
         universe.system_seed ^ 0x57A4,
     ));
-    let catalog_mat = materials.add(StandardMaterial {
-        base_color: Color::WHITE,
-        emissive: LinearRgba::rgb(2.2, 2.3, 2.6),
-        alpha_mode: AlphaMode::Add,
-        unlit: true,
-        cull_mode: None,
-        ..default()
+    let catalog_mat = assets.catalog_mats.add(StarCatalogMaterial {
+        uniforms: StarCatalogUniforms {
+            washout_pad: Vec4::new(1.0, 0.0, 0.0, 0.0),
+        },
     });
     commands.spawn((
         VoidbreakerEntity,
@@ -807,19 +1052,33 @@ fn spawn_player_camera_sky_and_raiders(
         Transform::IDENTITY,
     ));
 
-    // 2. Player Starfighter (`spaceship.glb`, native +Z forward -> rotated PI on Y)
+    // 2. Player Starfighter (Phase G3 5-part segmented Kestrel starfighter, +Y up, -Z forward)
     let ship_scene: Handle<WorldAsset> =
-        asset_server.load(GltfAssetLabel::Scene(0).from_asset("spaceship.glb"));
-    let thruster_fx = effects.add(build_thruster_hanabi_effect());
-    let thruster_mat = materials.add(StandardMaterial {
-        base_color: Color::srgba(hr, hg, hb, 0.90),
-        emissive: LinearRgba::rgb(tr * 6.5, hg * 8.0, hb * 10.5),
-        alpha_mode: AlphaMode::Blend,
+        asset_server.load(GltfAssetLabel::Scene(0).from_asset("assets/meshes/kestrel_5part.glb"));
+    let thruster_fx = assets.effects.add(build_thruster_hanabi_effect());
+    let thruster_mat = assets.thruster_mats.add(ThrusterPlumeMaterial {
+        uniforms: ThrusterPlumeUniforms {
+            params: Vec4::new(0.65, 0.0, 0.0, 0.0),
+            core_color: Vec4::new(tr * 2.4 + 0.9, hg * 3.2 + 0.9, hb * 4.8 + 1.0, 1.0),
+            outer_color: Vec4::new(tr * 0.4 + 0.15, hg * 1.4, hb * 2.8, 1.0),
+        },
+    });
+    let contrail_mat = assets.materials.add(StandardMaterial {
+        base_color: Color::srgba(0.84, 0.94, 1.0, 0.42),
+        emissive: LinearRgba::rgb(0.45, 0.72, 1.15),
+        alpha_mode: AlphaMode::Add,
+        unlit: true,
+        ..default()
+    });
+    let streak_mat = assets.materials.add(StandardMaterial {
+        base_color: Color::srgba(0.90, 0.96, 1.0, 0.55),
+        emissive: LinearRgba::rgb(1.4, 2.2, 3.2),
+        alpha_mode: AlphaMode::Add,
         unlit: true,
         ..default()
     });
 
-    commands
+    let ship_entity = commands
         .spawn((
             VoidbreakerEntity,
             VoidbreakerPlayerShip,
@@ -853,10 +1112,34 @@ fn spawn_player_camera_sky_and_raiders(
                 rig.spawn((
                     WorldAssetRoot(ship_scene),
                     near_layer.clone(),
-                    Transform::from_xyz(0.0, -1.09, 0.25)
-                        .with_rotation(Quat::from_rotation_y(std::f32::consts::PI))
-                        .with_scale(Vec3::splat(0.48)),
+                    Transform::IDENTITY,
                 ));
+
+                // Live additive HDR bow-shock plasma flame sheath (`voidbreaker_plasma.wesl`)
+                let bow_shock_mat = assets.plasma_mats.add(EntryPlasmaMaterial {
+                    uniforms: EntryPlasmaUniforms { params: Vec4::ZERO },
+                });
+                rig.spawn((
+                    BowShockPlasmaShell,
+                    near_layer.clone(),
+                    Mesh3d(assets.meshes.add(Sphere::new(2.9).mesh().uv(28, 18))),
+                    MeshMaterial3d(bow_shock_mat),
+                    Transform::from_xyz(0.0, 0.0, -3.5).with_scale(Vec3::new(1.15, 0.68, 1.75)),
+                    Visibility::Hidden,
+                ));
+
+                // Wingtip atmospheric contrail ribbons
+                let contrail_mesh = assets.meshes.add(Cuboid::new(0.08, 0.06, 8.5));
+                for side_x in [-3.8_f32, 3.8_f32] {
+                    rig.spawn((
+                        VoidbreakerWingtipContrail,
+                        near_layer.clone(),
+                        Mesh3d(contrail_mesh.clone()),
+                        MeshMaterial3d(contrail_mat.clone()),
+                        Transform::from_xyz(side_x, -0.15, 4.2),
+                        Visibility::Hidden,
+                    ));
+                }
 
                 // Twin nozzle core glows + GPU bevy_hanabi particle thruster plumes
                 for side in [-1.18_f32, 1.18_f32] {
@@ -869,9 +1152,9 @@ fn spawn_player_camera_sky_and_raiders(
                     .with_children(|nozzle| {
                         nozzle.spawn((
                             near_layer.clone(),
-                            Mesh3d(meshes.add(Cone::new(0.24, 1.8))),
+                            Mesh3d(assets.meshes.add(Cone::new(0.42, 2.8))),
                             MeshMaterial3d(thruster_mat.clone()),
-                            Transform::from_xyz(0.0, 0.0, 0.55)
+                            Transform::from_xyz(0.0, 0.0, 1.15)
                                 .with_rotation(Quat::from_rotation_x(-std::f32::consts::FRAC_PI_2)),
                         ));
                     });
@@ -888,7 +1171,16 @@ fn spawn_player_camera_sky_and_raiders(
                 },
                 Transform::from_xyz(0.0, 0.2, 5.8),
             ));
-        });
+        })
+        .id();
+
+    // Phase G3: Walkable ship interior, local lighting, and VRM 1.0 EVA Pilot avatar
+    crate::voidbreaker_character::spawn_ship_interior_and_avatar(
+        commands,
+        asset_server,
+        ship_entity,
+        &near_layer,
+    );
 
     // 3. Dual-Frustum Reversed-Z Stacked Cameras:
     //    (a) Far Frustum (order 0): 50 km -> 50+ AU (`0.5` -> `1.0e8` in 100 km units)
@@ -907,6 +1199,7 @@ fn spawn_player_camera_sky_and_raiders(
             clear_color: ClearColorConfig::Default,
             ..default()
         },
+        Msaa::Off,
         Bloom::NATURAL,
         Tonemapping::TonyMcMapface,
         Projection::Perspective(PerspectiveProjection {
@@ -917,26 +1210,91 @@ fn spawn_player_camera_sky_and_raiders(
         }),
         Transform::from_rotation(initial_near_tf.rotation),
     ));
+    let streak_mesh = assets.meshes.add(Cuboid::new(0.035, 0.035, 3.6));
+    commands
+        .spawn((
+            VoidbreakerEntity,
+            VoidbreakerCamera,
+            near_layer.clone(),
+            Camera3d::default(),
+            Camera {
+                order: 1,
+                clear_color: ClearColorConfig::None,
+                ..default()
+            },
+            Msaa::Off,
+            AtmosphereSettings {
+                transmittance_lut_size: UVec2::new(128, 64),
+                transmittance_lut_samples: 24,
+                multiscattering_lut_size: UVec2::new(16, 16),
+                multiscattering_lut_dirs: 32,
+                multiscattering_lut_samples: 12,
+                sky_view_lut_size: UVec2::new(200, 100),
+                sky_view_lut_samples: 12,
+                aerial_view_lut_size: UVec3::new(16, 16, 16),
+                aerial_view_lut_samples: 8,
+                aerial_view_lut_max_distance: 64_000.0,
+                sky_max_samples: 12,
+                rendering_method: AtmosphereMode::LookupTexture,
+            },
+            AtmosphereEnvironmentMapLight::default(),
+            Bloom::NATURAL,
+            Tonemapping::TonyMcMapface,
+            Projection::Perspective(PerspectiveProjection {
+                fov: 70.0_f32.to_radians(),
+                near: 0.05,
+                far: 450_000.0,
+                ..default()
+            }),
+            initial_near_tf,
+        ))
+        .with_children(|cam| {
+            for s_idx in 0..16_u32 {
+                #[expect(clippy::cast_precision_loss, reason = "Streak index < 16")]
+                let ang = (s_idx as f32) * (std::f32::consts::TAU / 16.0);
+                let ring_r = 5.5 + ((s_idx % 3) as f32) * 2.2;
+                let bx = ang.cos() * ring_r;
+                let by = ang.sin() * ring_r * 0.72;
+                #[expect(clippy::cast_precision_loss, reason = "Streak index < 16")]
+                let phase = (s_idx as f32) / 16.0;
+                cam.spawn((
+                    VoidbreakerSpeedStreak {
+                        base_xy: [bx, by],
+                        phase,
+                    },
+                    near_layer.clone(),
+                    Mesh3d(streak_mesh.clone()),
+                    MeshMaterial3d(streak_mat.clone()),
+                    Transform::from_xyz(bx, by, -14.0),
+                    Visibility::Hidden,
+                ));
+            }
+        });
+
+    // Dedicated FPS viewmodel camera (order 2) sharing the exact MainTextureKey (Msaa::Off + HDR)
+    // as Far(0) and Near(1), owning PrimaryEguiContext so egui draws strictly on top of the weapon
+    // with zero frame ghosting.
     commands.spawn((
         VoidbreakerEntity,
-        VoidbreakerCamera,
-        near_layer,
+        crate::voidbreaker_combat::FpsViewmodelCamera,
+        RenderLayers::layer(crate::voidbreaker_combat::FPS_VIEWMODEL_LAYER_IDX),
         PrimaryEguiContext,
         Camera3d::default(),
         Camera {
-            order: 1,
+            order: 2,
             clear_color: ClearColorConfig::None,
             ..default()
         },
+        Msaa::Off,
         Bloom::NATURAL,
         Tonemapping::TonyMcMapface,
         Projection::Perspective(PerspectiveProjection {
-            fov: 70.0_f32.to_radians(),
+            fov: 58.0_f32.to_radians(),
             near: 0.05,
-            far: 60_000.0,
+            far: 12.0,
             ..default()
         }),
-        initial_near_tf,
+        Transform::IDENTITY,
     ));
 
     // 4. 6 Patrol Raider Interceptors (`enemy.glb`, native -Z forward -> identity yaw)
@@ -1052,10 +1410,7 @@ fn handle_hyperdrive_jump(
 
         *universe = UniverseOrigin::for_system(next_idx);
         let target_sys_name = universe.system_name.clone();
-        arena.ship_pos = Vec3::new(0.0, 420.0, 200.0);
-        arena.ship_rot = Quat::IDENTITY;
-        arena.ship_vel = Vec3::new(0.0, 0.0, -140.0);
-        arena.speed_mps = 140.0;
+        align_arena_spawn_pose(&mut arena, &universe);
         arena.in_atmosphere = false;
         clear_color.0 = Color::srgb(0.010, 0.014, 0.024);
 
@@ -1064,16 +1419,13 @@ fn handle_hyperdrive_jump(
             &mut universe,
             &mut lod,
             &mut sector,
-            &mut assets.meshes,
-            &mut assets.materials,
-            &mut assets.images,
+            &asset_server,
+            &mut assets,
         );
         spawn_player_camera_sky_and_raiders(
             &mut commands,
             &asset_server,
-            &mut assets.meshes,
-            &mut assets.materials,
-            &mut assets.effects,
+            &mut assets,
             &arena,
             &universe,
         );
@@ -1136,6 +1488,8 @@ fn step_voidbreaker_flight(
             Without<VoidbreakerCamera>,
             Without<VoidbreakerFarCamera>,
             Without<VoidbreakerThrusterPlume>,
+            Without<VoidbreakerWingtipContrail>,
+            Without<VoidbreakerSpeedStreak>,
             Without<SkyDomeFollower>,
             Without<FarCelestialProxy>,
         ),
@@ -1147,10 +1501,14 @@ fn step_voidbreaker_flight(
             &VoidbreakerThrusterPlume,
         ),
         (
+            With<VoidbreakerThrusterPlume>,
             Without<VoidbreakerPlayerShip>,
             Without<VoidbreakerCamera>,
             Without<VoidbreakerFarCamera>,
             Without<VoidbreakerShipVisualRig>,
+            Without<BowShockPlasmaShell>,
+            Without<VoidbreakerWingtipContrail>,
+            Without<VoidbreakerSpeedStreak>,
             Without<SkyDomeFollower>,
             Without<FarCelestialProxy>,
         ),
@@ -1164,6 +1522,8 @@ fn step_voidbreaker_flight(
             Without<VoidbreakerFarCamera>,
             Without<VoidbreakerShipVisualRig>,
             Without<VoidbreakerThrusterPlume>,
+            Without<VoidbreakerWingtipContrail>,
+            Without<VoidbreakerSpeedStreak>,
             Without<SkyDomeFollower>,
             Without<FarCelestialProxy>,
         ),
@@ -1171,20 +1531,52 @@ fn step_voidbreaker_flight(
     drone_q: Query<
         (&VoidbreakerDrone, &Transform),
         (
+            With<VoidbreakerDrone>,
             Without<VoidbreakerPlayerShip>,
             Without<VoidbreakerCamera>,
             Without<VoidbreakerFarCamera>,
             Without<VoidbreakerShipVisualRig>,
             Without<VoidbreakerThrusterPlume>,
+            Without<BowShockPlasmaShell>,
+            Without<VoidbreakerWingtipContrail>,
+            Without<VoidbreakerSpeedStreak>,
             Without<SkyDomeFollower>,
             Without<FarCelestialProxy>,
             Without<SpaceAsteroid>,
         ),
     >,
+    mut bow_shock_q: Query<
+        (
+            &mut Transform,
+            &mut Visibility,
+            &MeshMaterial3d<EntryPlasmaMaterial>,
+        ),
+        (
+            With<BowShockPlasmaShell>,
+            Without<VoidbreakerPlayerShip>,
+            Without<VoidbreakerCamera>,
+            Without<VoidbreakerFarCamera>,
+            Without<VoidbreakerShipVisualRig>,
+            Without<VoidbreakerThrusterPlume>,
+            Without<VoidbreakerWingtipContrail>,
+            Without<VoidbreakerSpeedStreak>,
+            Without<SkyDomeFollower>,
+            Without<FarCelestialProxy>,
+            Without<SpaceAsteroid>,
+            Without<VoidbreakerDrone>,
+        ),
+    >,
+    char_state: Res<crate::voidbreaker_character::VoidbreakerCharacterState>,
+    mut vfx: FlightVfxParams,
 ) {
     if !arena.active {
         return;
     }
+
+    let piloting = matches!(
+        char_state.mode,
+        crate::voidbreaker_character::PlayerLocomotionMode::Piloting { .. }
+    ) && !char_state.qa_active;
 
     let dt = inputs.time.delta_secs().min(0.05);
     arena.elapsed_secs += dt;
@@ -1210,7 +1602,8 @@ fn step_voidbreaker_flight(
         arena.help_open = !arena.help_open;
     }
 
-    let input_paused = modal_blocked || arena.star_map_open || arena.hyperjump_timer > 0.0;
+    let input_paused =
+        modal_blocked || arena.star_map_open || arena.hyperjump_timer > 0.0 || !piloting;
     let mut pitch_input = 0.0_f32;
     let mut yaw_input = 0.0_f32;
     let mut roll_input = 0.0_f32;
@@ -1239,7 +1632,7 @@ fn step_voidbreaker_flight(
     }
 
     if !input_paused {
-        if inputs.keys.just_pressed(KeyCode::KeyF) {
+        if inputs.keys.just_pressed(KeyCode::KeyK) {
             sector.flight_assist_enabled = !sector.flight_assist_enabled;
             let state = if sector.flight_assist_enabled {
                 "ON"
@@ -1645,20 +2038,35 @@ fn step_voidbreaker_flight(
             nearest_in_atmo = dist < body.atmosphere_outer_radius_m();
         }
 
-        // Keep ship strictly outside 1:1 star/gas-giant Far-frustum minimum standoff (>= 62 km) or rocky floor
+        // Keep ship strictly outside 1:1 star/gas-giant Far-frustum minimum standoff (>= 62 km) or rocky/ocean floor
+        let over_ocean = matches!(
+            body.kind,
+            CelestialKind::RockyPlanet {
+                has_ocean: true,
+                ..
+            }
+        ) && surface_r <= body.radius_m + 0.5;
         let clearance = match &body.kind {
-            CelestialKind::RockyPlanet { .. } => surface_r + 24.0,
+            CelestialKind::RockyPlanet { .. } if over_ocean => body.radius_m + 5.5,
+            CelestialKind::RockyPlanet { .. } => surface_r + 14.0,
             CelestialKind::GasGiant { .. } => body.radius_m + 62_000.0,
             CelestialKind::Star { .. } => body.radius_m * 1.15,
         };
-        if dist < clearance {
+        let is_landed_here = char_state.ship_landed_planet == Some(body.id);
+        if !is_landed_here && dist < clearance {
             let safe_world = body.world_pos + (dir.as_dvec3()) * f64::from(clearance);
             arena.ship_pos = universe.world_to_render(safe_world);
             let radial_v = arena.ship_vel.dot(dir);
             if radial_v < 0.0 {
-                arena.ship_vel -= dir * (radial_v * 1.45);
-                arena.ship_vel += dir * 24.0;
-                sector.shield_flash_intensity = 0.45;
+                if over_ocean {
+                    // Gentle hydro-repulsor hover cushion skims smoothly over fluid oceans without harsh rebound
+                    arena.ship_vel -= dir * (radial_v * 1.15);
+                    arena.ship_vel += dir * 6.0;
+                } else {
+                    arena.ship_vel -= dir * (radial_v * 1.45);
+                    arena.ship_vel += dir * 20.0;
+                    sector.shield_flash_intensity = 0.45;
+                }
             }
             if arena.pulse_active {
                 arena.pulse_active = false;
@@ -1683,10 +2091,87 @@ fn step_voidbreaker_flight(
             _ => None,
         })
         .unwrap_or(3_100.0);
-    let rho = arena
-        .nearest_planet_agl_m
-        .map_or(0.0, |agl| atmospheric_density_kg_m3(agl, active_atmo_h));
+    let effective_entry_agl = arena.nearest_planet_agl_m.unwrap_or(f32::MAX);
+    let (entry_stage, rho, plasma_int, cloud_punch_int, dust_int) =
+        evaluate_planetary_entry_stage(effective_entry_agl, arena.speed_mps, active_atmo_h);
+    arena.entry_stage = entry_stage;
+    arena.atmo_density_kg_m3 = rho;
+    arena.plasma_intensity = plasma_int;
+    arena.cloud_punch_intensity = cloud_punch_int;
+    arena.landing_dust_intensity = dust_int;
+    arena.terrain_collider_active = sector.sector_active;
+    arena.starfield_washout = planet_agl_info
+        .and_then(|(pid, _, agl, _)| {
+            let body = universe.bodies.get(pid)?;
+            let star_pos = universe.star()?.world_pos;
+            let to_star = (star_pos - body.world_pos).normalize_or_zero().as_vec3();
+            let unit_up = (ship_world - body.world_pos).normalize_or_zero().as_vec3();
+            Some(starfield_washout_factor(
+                agl.max(0.0),
+                active_atmo_h,
+                unit_up.dot(to_star),
+            ))
+        })
+        .unwrap_or(1.0);
+    if !arena.pulse_active && rho > 1e-4 {
+        let drag_coeff = (rho * 0.14 * dt).clamp(0.0, 0.35);
+        arena.ship_vel *= 1.0 - drag_coeff;
+    }
     arena.dynamic_pressure_pa = 0.5 * rho * arena.speed_mps * arena.speed_mps;
+
+    for (mut shock_tf, mut shock_vis, shock_mat_h) in &mut bow_shock_q {
+        if let Some(mut p_mat) = vfx.plasma_mats.get_mut(&shock_mat_h.0) {
+            p_mat.uniforms.params = Vec4::new(
+                arena.plasma_intensity,
+                arena.elapsed_secs,
+                (arena.speed_mps / 1_500.0).clamp(0.0, 1.0),
+                0.0,
+            );
+        }
+        if arena.plasma_intensity >= 0.05 {
+            *shock_vis = Visibility::Visible;
+            let pulse = 1.0 + 0.08 * (arena.elapsed_secs * 28.0).sin();
+            shock_tf.scale = Vec3::new(
+                1.15 * pulse,
+                0.68 * pulse,
+                1.75 + arena.plasma_intensity * 0.85,
+            );
+        } else {
+            *shock_vis = Visibility::Hidden;
+        }
+    }
+
+    let contrail_len = if arena.atmo_density_kg_m3 > 0.02 && arena.speed_mps > 160.0 {
+        ((arena.speed_mps / 650.0) * (arena.atmo_density_kg_m3 * 3.0).min(1.0)).clamp(0.15, 2.8)
+    } else {
+        0.0
+    };
+    for (mut c_tf, mut c_vis) in &mut vfx.contrail_q {
+        if contrail_len > 0.05 {
+            *c_vis = Visibility::Visible;
+            c_tf.scale = Vec3::new(1.0, 1.0, contrail_len);
+        } else {
+            *c_vis = Visibility::Hidden;
+        }
+    }
+
+    let streak_speed = if arena.pulse_active {
+        28.0
+    } else if arena.speed_mps > 260.0 || arena.plasma_intensity >= 0.05 {
+        (arena.speed_mps / 110.0).clamp(4.0, 22.0)
+    } else {
+        0.0
+    };
+    for (streak, mut s_tf, mut s_vis) in &mut vfx.streak_q {
+        if streak_speed > 0.0 {
+            *s_vis = Visibility::Visible;
+            let z_prog = ((streak.phase + arena.elapsed_secs * streak_speed * 0.14).fract()) * 24.0;
+            s_tf.translation = Vec3::new(streak.base_xy[0], streak.base_xy[1], -28.0 + z_prog);
+            s_tf.scale = Vec3::new(1.0, 1.0, (streak_speed * 0.25).clamp(0.8, 4.5));
+        } else {
+            *s_vis = Visibility::Hidden;
+        }
+    }
 
     let ship_fwd = (arena.ship_rot * Vec3::NEG_Z).normalize_or(Vec3::NEG_Z);
     arena.ship_yaw_deg = ship_fwd.x.atan2(-ship_fwd.z).to_degrees().rem_euclid(360.0);
@@ -1704,19 +2189,21 @@ fn step_voidbreaker_flight(
     // Infinite deep-space asteroid streaming (spawns & evicts 3.4 km cells around flight path)
     stream_deep_space_asteroids(&mut commands, &mut universe, arena.ship_pos);
 
-    // Sync ECS ship & oxijolt physics pose
+    // Sync ECS ship & oxijolt physics pose (guard oxijolt MAX_POSITION bounds cleanly)
     if let Ok((mut tf, mut vtf, mut vvel)) = ship_q.single_mut() {
         tf.translation = arena.ship_pos;
         tf.rotation = arena.ship_rot;
-        vtf.position = arena.ship_pos.as_dvec3();
-        vtf.rotation = arena.ship_rot;
-        vvel.linear = arena.ship_vel;
-        vvel.angular = Vec3::ZERO;
-        let _ = physics.set_pose(PLAYER_BODY_ID, vtf.position, arena.ship_rot);
-        let _ = physics.set_velocity(PLAYER_BODY_ID, *vvel);
+        if arena.ship_pos.is_finite() && arena.ship_pos.abs().max_element() < 4_500.0 {
+            vtf.position = arena.ship_pos.as_dvec3();
+            vtf.rotation = arena.ship_rot;
+            vvel.linear = arena.ship_vel;
+            vvel.angular = Vec3::ZERO;
+            let _ = physics.set_pose(PLAYER_BODY_ID, vtf.position, arena.ship_rot);
+            let _ = physics.set_velocity(PLAYER_BODY_ID, *vvel);
+        }
     }
 
-    let plume_scale = if arena.pulse_active || arena.hyperjump_timer > 0.0 {
+    let plume_scale: f32 = if arena.pulse_active || arena.hyperjump_timer > 0.0 {
         3.2
     } else if boosting {
         2.15
@@ -1725,6 +2212,18 @@ fn step_voidbreaker_flight(
     } else {
         0.55
     };
+    for (_, t_mat) in vfx.thruster_mats.iter_mut() {
+        t_mat.uniforms.params = Vec4::new(
+            (plume_scale * 0.52).clamp(0.28, 1.5),
+            arena.elapsed_secs,
+            if boosting || arena.pulse_active {
+                1.0
+            } else {
+                0.0
+            },
+            0.0,
+        );
+    }
     for (mut p_tf, spawner_opt, plume) in &mut plume_q {
         p_tf.scale = Vec3::new(1.0, 1.0, plume_scale);
         if let Some(mut spawner) = spawner_opt {
@@ -1755,27 +2254,57 @@ fn step_voidbreaker_flight(
             .clamp(Vec3::splat(-3.2), Vec3::splat(3.2));
         arena.cam_lag_offset = arena.cam_lag_offset.lerp(target_lag, (6.5 * dt).min(1.0));
 
-        if arena.first_person_cam {
-            let eye = arena.ship_pos + arena.ship_rot * Vec3::new(0.0, 1.25, -1.65);
-            let look = arena.ship_pos + arena.ship_rot * Vec3::new(0.0, 0.9, -120.0);
-            cam_tf.translation = eye;
-            cam_tf.look_at(look, arena.ship_rot * Vec3::Y);
-        } else {
-            let pull_back = if arena.pulse_active {
-                25.5
-            } else if boosting {
-                22.8
+        if !char_state.qa_active && piloting {
+            if arena.first_person_cam {
+                let eye = arena.ship_pos + arena.ship_rot * Vec3::new(0.0, 1.44, -2.28);
+                let look = arena.ship_pos + arena.ship_rot * Vec3::new(0.0, 1.24, -18.0);
+                cam_tf.translation = eye;
+                cam_tf.look_at(look, arena.ship_rot * Vec3::Y);
             } else {
-                20.2
-            };
-            let local_cam_offset = Vec3::new(0.0, 5.2, pull_back) + arena.cam_lag_offset;
-            let desired_cam_pos = arena.ship_pos + arena.ship_rot * local_cam_offset;
-            let blend = (14.0 * dt).clamp(0.18, 1.0);
-            cam_tf.translation = cam_tf.translation.lerp(desired_cam_pos, blend);
+                let pull_back = if arena.pulse_active {
+                    25.5
+                } else if boosting {
+                    22.8
+                } else {
+                    20.2
+                };
+                let local_cam_offset = Vec3::new(0.0, 5.2, pull_back) + arena.cam_lag_offset;
+                let desired_cam_pos = arena.ship_pos + arena.ship_rot * local_cam_offset;
+                let blend = (14.0 * dt).clamp(0.18, 1.0);
+                cam_tf.translation = cam_tf.translation.lerp(desired_cam_pos, blend);
+                let cam_look = arena.ship_pos + arena.ship_rot * Vec3::new(0.0, 0.6, -55.0);
+                let banked_up =
+                    arena.ship_rot * Quat::from_rotation_z(arena.visual_bank_rad * 0.35) * Vec3::Y;
+                cam_tf.look_at(cam_look, banked_up);
+            }
+        } else if !char_state.qa_active
+            && matches!(
+                char_state.mode,
+                crate::voidbreaker_character::PlayerLocomotionMode::Piloting { .. }
+            )
+        {
+            // Unreachable fallback
+        } else if char_state.qa_active
+            && matches!(
+                char_state.mode,
+                crate::voidbreaker_character::PlayerLocomotionMode::Piloting { .. }
+            )
+            && !arena.first_person_cam
+        {
+            let local_cam_offset = Vec3::new(0.0, 5.2, 20.2);
+            cam_tf.translation = arena.ship_pos + arena.ship_rot * local_cam_offset;
             let cam_look = arena.ship_pos + arena.ship_rot * Vec3::new(0.0, 0.6, -55.0);
-            let banked_up =
-                arena.ship_rot * Quat::from_rotation_z(arena.visual_bank_rad * 0.35) * Vec3::Y;
-            cam_tf.look_at(cam_look, banked_up);
+            cam_tf.look_at(cam_look, arena.ship_rot * Vec3::Y);
+        }
+
+        let shake_amp = arena.plasma_intensity * 0.22 + arena.cloud_punch_intensity * 0.08;
+        if shake_amp > 0.005 {
+            let t = arena.elapsed_secs;
+            cam_tf.translation += Vec3::new(
+                (t * 43.0).sin() * shake_amp,
+                (t * 59.0).cos() * shake_amp * 0.8,
+                (t * 37.0).sin() * shake_amp * 0.5,
+            );
         }
 
         let mut far_cam_opt = None;
@@ -1982,6 +2511,7 @@ fn step_voidbreaker_combat(
             Without<SpaceAsteroid>,
         ),
     >,
+    mut space_combat: ResMut<crate::voidbreaker_combat::SpaceCombatState>,
 ) {
     if !arena.active {
         return;
@@ -2217,9 +2747,13 @@ fn step_voidbreaker_combat(
             continue;
         }
         if !arena.pulse_active && eb_tf.translation.distance(arena.ship_pos) < 8.5 {
+            let hit_dir = (eb_tf.translation - arena.ship_pos).normalize_or(Vec3::NEG_Z);
             commands.entity(eb_ent).despawn();
             arena.shield_regen_delay = 3.2;
             sector.shield_flash_intensity = 0.85;
+            space_combat.shield_hit_dir = hit_dir;
+            space_combat.shield_hit_age = 0.0;
+            space_combat.shield_flash = 1.0;
             let dmg = 11.0;
             if arena.shield >= dmg {
                 arena.shield -= dmg;
@@ -2227,6 +2761,10 @@ fn step_voidbreaker_combat(
                 let overflow = dmg - arena.shield;
                 arena.shield = 0.0;
                 arena.hull = (arena.hull - overflow).max(12.0);
+                let _ = space_combat.apply_part_damage(
+                    crate::voidbreaker_combat::HullPart::PortWing,
+                    overflow * 1.4,
+                );
             }
         }
     }
@@ -2321,7 +2859,7 @@ mod tests {
         let near_proj = PerspectiveProjection {
             fov: 70.0_f32.to_radians(),
             near: 0.05,
-            far: 60_000.0,
+            far: 450_000.0,
             ..default()
         };
         let far_proj = PerspectiveProjection {
@@ -2592,5 +3130,63 @@ mod tests {
         let placed = stagger_map_labels(&stacked);
         assert_eq!(placed.len(), 2);
         assert!((placed[0].2 - placed[1].2).abs() >= 16.0);
+    }
+
+    #[test]
+    fn five_stage_planetary_entry_40000km_to_20m_canyon_dive() {
+        let planet_spec = vane_planet::PlanetTerrainSpec {
+            seed: 0x564F_4944_4252_4B31,
+            radius_m: 12_000.0,
+            amplitude_m: 550.0,
+            noise_freq: 3.25,
+            biome: vane_planet::PlanetBiome::AridCanyon,
+        };
+        let atmo_h = 4_500.0_f32;
+        let planet_center = DVec3::ZERO;
+        let mut patch_streamer = vane_planet::PlanetaryPhysicsPatchStreamer::new(
+            planet_spec,
+            planet_center,
+            vane_planet::PhysicsPatchConfig::default(),
+        );
+        let mut physics =
+            VanePhysicsWorld::new(VanePhysicsConfig::default()).expect("oxijolt physics world");
+
+        let stages_and_speeds: [(f32, f32, PlanetaryEntryStage); 6] = [
+            (40_000_000.0, 4_500.0, PlanetaryEntryStage::DeepSpace),
+            (8_000.0, 3_200.0, PlanetaryEntryStage::SoiHandoff),
+            (3_900.0, 450.0, PlanetaryEntryStage::AtmosphericDrag),
+            (3_100.0, 2_800.0, PlanetaryEntryStage::BowShockPlasma),
+            (1_900.0, 420.0, PlanetaryEntryStage::CloudPunch),
+            (20.0, 65.0, PlanetaryEntryStage::SurfaceApproach),
+        ];
+
+        let mut plasma_peaked = false;
+        let mut cloud_punched = false;
+        for (agl_m, speed_mps, expected_stage) in stages_and_speeds {
+            let (stage, rho, plasma, cloud, dust) =
+                evaluate_planetary_entry_stage(agl_m, speed_mps, atmo_h);
+            assert_eq!(stage, expected_stage, "agl={agl_m} speed={speed_mps}");
+            if expected_stage == PlanetaryEntryStage::BowShockPlasma {
+                assert!(rho > 0.0 && plasma >= 0.15, "plasma={plasma}");
+                plasma_peaked = true;
+            }
+            if expected_stage == PlanetaryEntryStage::CloudPunch {
+                assert!(cloud >= 0.5, "cloud={cloud}");
+                cloud_punched = true;
+            }
+            if expected_stage == PlanetaryEntryStage::SurfaceApproach {
+                assert!(dust > 0.5, "dust={dust}");
+                let obs = DVec3::new(0.0, f64::from(planet_spec.radius_m + agl_m), 0.0);
+                let _ = patch_streamer.update_for_observer(obs, &mut physics);
+                assert!(
+                    patch_streamer.active_patch_count() > 0,
+                    "4 km oxijolt heightfield collider must be active at 20 m canyon dive"
+                );
+            }
+        }
+        assert!(plasma_peaked && cloud_punched);
+
+        let washout_day = starfield_washout_factor(20.0, atmo_h, 0.85);
+        assert!(washout_day < 0.20, "day surface washout={washout_day}");
     }
 }

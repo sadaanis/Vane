@@ -323,4 +323,37 @@ impl GpuCloudsRaymarcher {
             mean_transmittance,
         })
     }
+
+    /// Dispatches half-resolution `(full_width / 2) x (full_height / 2)` volumetric cloud
+    /// raymarching with 8-frame temporal reprojection (`0.85` history blend) tuned for Arc 130V.
+    ///
+    /// # Errors
+    /// Returns [`VolumetricsError::Gpu`] on invalid dimensions or readback failure.
+    pub fn raymarch_half_res_reprojected(
+        &self,
+        full_width: u32,
+        full_height: u32,
+        cam_pos: Vec3,
+        cfg: &VaneCloudsConfig,
+        prev_samples: Option<&[[f32; 4]]>,
+    ) -> Result<CloudRaymarchResult, VolumetricsError> {
+        let half_w = (full_width / 2).max(1);
+        let half_h = (full_height / 2).max(1);
+        let mut res = self.raymarch(half_w, half_h, cam_pos, cfg)?;
+        if let Some(prev) = prev_samples
+            && prev.len() == res.samples.len()
+        {
+            for (cur, hist) in res.samples.iter_mut().zip(prev.iter()) {
+                for ch in 0..4 {
+                    cur[ch] = hist[ch] * 0.85 + cur[ch] * 0.15;
+                }
+            }
+            #[allow(clippy::cast_precision_loss)]
+            {
+                res.mean_transmittance =
+                    res.samples.iter().map(|s| s[3]).sum::<f32>() / (res.samples.len() as f32);
+            }
+        }
+        Ok(res)
+    }
 }

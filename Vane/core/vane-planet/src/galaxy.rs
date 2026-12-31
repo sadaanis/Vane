@@ -532,9 +532,10 @@ pub fn generate_galaxy_system(system_index: u64, epoch_s: f64) -> GalaxySystemBl
             });
         } else {
             let biome = match (anchor, slot_idx) {
-                (Some(CampaignAnchorId::KharosReach), 0) => PlanetBiome::AridCanyon,
-                (Some(CampaignAnchorId::KharosReach), 1)
-                | (Some(CampaignAnchorId::PelagosSystem), 0) => PlanetBiome::OceanicArchipelago,
+                (Some(CampaignAnchorId::KharosReach | CampaignAnchorId::PelagosSystem), 0) => {
+                    PlanetBiome::OceanicArchipelago
+                }
+                (Some(CampaignAnchorId::KharosReach), 1) => PlanetBiome::AridCanyon,
                 (Some(CampaignAnchorId::KharosReach), 3)
                 | (Some(CampaignAnchorId::NullArchiveIV), 0) => PlanetBiome::IceMoon,
                 (Some(CampaignAnchorId::KharosReach), _)
@@ -542,19 +543,19 @@ pub fn generate_galaxy_system(system_index: u64, epoch_s: f64) -> GalaxySystemBl
                 _ if sma_au > frost_line_au => PlanetBiome::IceMoon,
                 _ => PlanetBiome::from_selector(seed.wrapping_add(slot_idx as u64 * 17)),
             };
-            // Phase G1 uses 6.0-8.6 km near-field Cube-Sphere LOD shells (scaled to 1:1 Earth radius in Phase G2)
-            // while storing true scientific planetary radius in `scientific_radius_km`.
+            // Phase G2 10x macro planetary scale: 45–76 km Cube-Sphere LOD shells so moons & worlds
+            // span horizons cleanly while storing true scientific radius in `scientific_radius_km`.
             let lod_radius_m = match (system_index, slot_idx) {
-                (0, 0) => 7_600.0_f32,
-                (0, 1) => 7_150.0,
-                _ => next_f(5_600.0, 8_400.0) as f32,
+                (0, 0) => 68_000.0_f32,
+                (0, 1) => 58_000.0,
+                _ => next_f(45_000.0, 76_000.0) as f32,
             };
             let scientific_radius_km = next_f(4_200.0, 7_400.0);
             let atmo_h = match biome {
-                PlanetBiome::AridCanyon => 3_100.0,
-                PlanetBiome::OceanicArchipelago => 3_300.0,
-                PlanetBiome::VolcanicBasalt => 2_800.0,
-                PlanetBiome::IceMoon => 2_600.0,
+                PlanetBiome::AridCanyon => 14_000.0,
+                PlanetBiome::OceanicArchipelago => 15_500.0,
+                PlanetBiome::VolcanicBasalt => 13_000.0,
+                PlanetBiome::IceMoon => 11_500.0,
             };
             let body_mass_kg = EARTH_MASS_KG * (scientific_radius_km / 6_371.0).powi(3);
             let hill_soi_m = compute_hill_soi_m(sma_au * AU_METERS, body_mass_kg, star_mass_kg);
@@ -584,7 +585,7 @@ pub fn generate_galaxy_system(system_index: u64, epoch_s: f64) -> GalaxySystemBl
                     terrain: PlanetTerrainSpec {
                         seed: splitmix64(seed ^ (0x65_u64 * body_id as u64)),
                         radius_m: lod_radius_m,
-                        amplitude_m: 410.0,
+                        amplitude_m: 2_600.0,
                         noise_freq: 3.1 + (slot_idx as f32) * 0.35,
                         biome,
                     },
@@ -592,9 +593,9 @@ pub fn generate_galaxy_system(system_index: u64, epoch_s: f64) -> GalaxySystemBl
                     sky_day_rgb: biome_sky_color(biome),
                     atmosphere_height_m: atmo_h,
                     cloud_opacity: if biome == PlanetBiome::IceMoon {
-                        0.55
+                        0.72
                     } else {
-                        0.74
+                        0.88
                     },
                 },
             });

@@ -38,9 +38,9 @@ pub const FAR_RENDER_LAYER_IDX: usize = 1;
 /// World meters per single Far-Frustum camera coordinate unit (`1 far unit = 100 km`).
 pub const FAR_UNIT_M: f64 = 100_000.0;
 
-/// Distance threshold (`m`, inside `50–60 km` dual-frustum overlap) where bodies hand off
-/// between Near (`1:1`) and Far (`1:100_000`) camera layers.
-pub const NEAR_FAR_HANDOFF_M: f64 = 55_000.0;
+/// Distance threshold (`m`, inside dual-frustum overlap) where bodies hand off
+/// between Near (`1:1`) and Far (`1:100_000`) camera layers so 68 km worlds remain crisp in orbit.
+pub const NEAR_FAR_HANDOFF_M: f64 = 260_000.0;
 
 /// Marker placed on every root entity belonging to the live Voidbreaker 3D cosmos/match.
 #[derive(Component)]
@@ -71,28 +71,11 @@ pub struct RotatingCosmeticShell {
     pub rate: f32,
 }
 
-/// Marker for rotating planetary cloud layers whose opacity fades smoothly during atmospheric entry.
+/// Marker for spherical volumetric planetary cloud shell rendered by `voidbreaker_clouds.wesl`.
 #[derive(Component)]
 pub struct PlanetCloudShell {
     /// Owning planet `CelestialBodySpec::id`.
     pub body_id: usize,
-    /// Material handle updated dynamically as camera crosses the cloud deck.
-    pub material: Handle<StandardMaterial>,
-    /// Base orbital opacity `[0.25, 0.85]`.
-    pub base_alpha: f32,
-    /// Cloud tint color.
-    pub tint_rgb: [f32; 3],
-}
-
-/// Marker for the outer atmospheric rim glow shell around a planet or gas giant.
-#[derive(Component)]
-pub struct PlanetAtmosphereHalo {
-    /// Owning planet `CelestialBodySpec::id`.
-    pub body_id: usize,
-    /// Material handle updated dynamically on atmospheric entry.
-    pub material: Handle<StandardMaterial>,
-    /// Base halo color.
-    pub halo_rgb: [f32; 3],
 }
 
 /// Shatterable asteroid instance in an orbital belt or infinite deep-space cell.
@@ -310,8 +293,10 @@ pub struct UniverseOrigin {
     pub active_planet_id: Option<usize>,
     /// Cached procedural rocky asteroid meshes (`5` shapes).
     pub asteroid_meshes: Vec<Handle<Mesh>>,
-    /// Cached asteroid rock material variants (`3` mineral finishes).
+    /// Cached asteroid rock material variants (`5` mineral finishes).
     pub asteroid_materials: Vec<Handle<StandardMaterial>>,
+    /// Cached Poly Haven CC0 photogrammetry moon-rock glTF scenes (`moon_rock_01`, `moon_rock_02`).
+    pub moon_rock_scenes: Vec<Handle<WorldAsset>>,
     /// Currently resident deep-space asteroid cell coordinates + spawned entities.
     pub streamed_cells: HashMap<IVec3, Vec<Entity>>,
     /// Last quantized grid cell center where deep-space streaming ran.
@@ -383,11 +368,12 @@ impl UniverseOrigin {
             })
             .collect();
 
-        // Anchor initial spawn ~18.5 km sunward/behind the hero home planet (1.00 AU).
-        let home_pos = bodies
-            .get(blueprint.home_planet_id)
-            .map_or(DVec3::new(AU_METERS, 0.0, 0.0), |b| b.world_pos);
-        let initial_ship_world = home_pos + DVec3::new(2_600.0, 480.0, 18_700.0);
+        // Anchor initial spawn ~16 km AGL above the sunlit golden-hour limb of the hero home planet.
+        let home_body = bodies.get(blueprint.home_planet_id);
+        let home_pos = home_body.map_or(DVec3::new(AU_METERS, 0.0, 0.0), |b| b.world_pos);
+        let home_radius_m = home_body.map_or(68_000.0, |b| f64::from(b.radius_m));
+        let spawn_dir = DVec3::new(-0.32, 0.56, 0.76).normalize();
+        let initial_ship_world = home_pos + spawn_dir * (home_radius_m + 16_200.0);
         let origin_cell = [
             (initial_ship_world.x / VANE_GRID_CELL_EDGE_F64).round() as i64,
             (initial_ship_world.y / VANE_GRID_CELL_EDGE_F64).round() as i64,
@@ -403,9 +389,11 @@ impl UniverseOrigin {
         // Local frontier asteroid belt near hero planet + orbital debris ring around outer worlds.
         let mut belts = vec![AsteroidBeltSpec {
             name: format!("{} Frontier Belt", blueprint.system_name),
-            center: home_pos + DVec3::new(4_500.0, -400.0, 29_500.0),
-            radius_m: 15_500.0,
-            half_width_m: 2_600.0,
+            center: home_pos
+                + spawn_dir * (home_radius_m + 24_000.0)
+                + DVec3::new(14_000.0, 2_000.0, -9_000.0),
+            radius_m: 16_500.0,
+            half_width_m: 2_800.0,
             tilt_rad: 0.18,
             count: 52,
         }];
@@ -468,6 +456,7 @@ impl UniverseOrigin {
             active_planet_id: initial_target,
             asteroid_meshes: Vec::new(),
             asteroid_materials: Vec::new(),
+            moon_rock_scenes: Vec::new(),
             streamed_cells: HashMap::new(),
             last_stream_cell: None,
         }
@@ -666,6 +655,7 @@ pub fn build_catalog_sky_mesh(
     let total_quads = stars.len() + nebulae.len() + fallback_count;
     let mut positions = Vec::with_capacity(total_quads * 4);
     let mut normals = Vec::with_capacity(total_quads * 4);
+    let mut uvs = Vec::with_capacity(total_quads * 4);
     let mut colors = Vec::with_capacity(total_quads * 4);
     let mut indices = Vec::with_capacity(total_quads * 6);
 
@@ -675,9 +665,13 @@ pub fn build_catalog_sky_mesh(
         let bitangent = dir.cross(tangent).normalize_or(Vec3::Y);
         let center = dir * radius;
         let base = positions.len() as u32;
-        for (sx, sy) in [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)] {
+        for ((sx, sy), (uv_u, uv_v)) in [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)]
+            .into_iter()
+            .zip([(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0)])
+        {
             positions.push((center + (tangent * sx + bitangent * sy) * half_size).to_array());
             normals.push((-dir).to_array());
+            uvs.push([uv_u, uv_v]);
             colors.push(col);
         }
         indices.extend_from_slice(&[base, base + 1, base + 2, base, base + 2, base + 3]);
@@ -737,6 +731,7 @@ pub fn build_catalog_sky_mesh(
     );
     mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, positions);
     mesh.insert_attribute(Mesh::ATTRIBUTE_NORMAL, normals);
+    mesh.insert_attribute(Mesh::ATTRIBUTE_UV_0, uvs);
     mesh.insert_attribute(Mesh::ATTRIBUTE_COLOR, colors);
     mesh.insert_indices(Indices::U32(indices));
     mesh
@@ -805,52 +800,121 @@ pub fn build_faceted_asteroid_mesh(seed: u32) -> Mesh {
         idx
     };
 
-    let mut next_tris = Vec::with_capacity(tris.len() * 4);
-    for [a, b, c] in tris {
-        let ab = get_mid(a, b, &mut verts);
-        let bc = get_mid(b, c, &mut verts);
-        let ca = get_mid(c, a, &mut verts);
-        next_tris.push([a, ab, ca]);
-        next_tris.push([b, bc, ab]);
-        next_tris.push([c, ca, bc]);
-        next_tris.push([ab, bc, ca]);
+    // Subdivide 3x (20 -> 80 -> 320 -> 1,280 triangles) for smooth cratered rocky silhouettes
+    for _ in 0..3_u8 {
+        let mut next_tris = Vec::with_capacity(tris.len() * 4);
+        for [a, b, c] in tris {
+            let ab = get_mid(a, b, &mut verts);
+            let bc = get_mid(b, c, &mut verts);
+            let ca = get_mid(c, a, &mut verts);
+            next_tris.push([a, ab, ca]);
+            next_tris.push([b, bc, ab]);
+            next_tris.push([c, ca, bc]);
+            next_tris.push([ab, bc, ca]);
+        }
+        tris = next_tris;
     }
-    tris = next_tris;
+
+    let smooth_noise3 = |p: Vec3, s_off: u32| -> f32 {
+        let fl = p.floor();
+        let fr = p - fl;
+        let u = fr * fr * (Vec3::splat(3.0) - 2.0 * fr);
+        let ix = fl.x as i32;
+        let iy = fl.y as i32;
+        let iz = fl.z as i32;
+        let h = |dx: i32, dy: i32, dz: i32| -> f32 {
+            let v = hash3_u32(seed ^ s_off, s_off, ix + dx, iy + dy, iz + dz);
+            (v & 0xFFFF) as f32 / 65535.0
+        };
+        let n00 = h(0, 0, 0) * (1.0 - u.x) + h(1, 0, 0) * u.x;
+        let n10 = h(0, 1, 0) * (1.0 - u.x) + h(1, 1, 0) * u.x;
+        let n01 = h(0, 0, 1) * (1.0 - u.x) + h(1, 0, 1) * u.x;
+        let n11 = h(0, 1, 1) * (1.0 - u.x) + h(1, 1, 1) * u.x;
+        let n0 = n00 * (1.0 - u.y) + n10 * u.y;
+        let n1 = n01 * (1.0 - u.y) + n11 * u.y;
+        n0 * (1.0 - u.z) + n1 * u.z
+    };
+
+    // Generate 3..5 deterministic spherical impact craters (bowl depression + raised rim)
+    let crater_count = 3 + (seed % 3);
+    let mut craters: Vec<(Vec3, f32, f32)> = Vec::with_capacity(crater_count as usize);
+    for c_idx in 0..crater_count {
+        let hc = hash3_u32(seed, seed ^ 0x43A7, c_idx.cast_signed(), 91, 13);
+        let cx = ((hc & 0xFF) as f32 / 127.5) - 1.0;
+        let cy = (((hc >> 8) & 0xFF) as f32 / 127.5) - 1.0;
+        let cz = (((hc >> 16) & 0xFF) as f32 / 127.5) - 1.0;
+        let dir = Vec3::new(cx, cy, cz).normalize_or(Vec3::Y);
+        let rad = 0.24 + (((hc >> 24) & 0xFF) as f32 / 255.0) * 0.28;
+        let depth = 0.14 + (((hc >> 4) & 0x3F) as f32 / 63.0) * 0.10;
+        craters.push((dir, rad, depth));
+    }
 
     let stretch = Vec3::new(
         1.0 + ((seed % 7) as f32) * 0.08,
         0.72 + (((seed >> 3) % 5) as f32) * 0.09,
         0.85 + (((seed >> 6) % 6) as f32) * 0.08,
     );
-    for v in &mut verts {
-        let q = (*v * 3.5).round().as_ivec3();
-        let h = hash3_u32(seed, seed ^ 0xA5A5, q.x, q.y, q.z);
-        let bump = 0.72 + ((h & 0xFF) as f32 / 255.0) * 0.54;
-        *v = (*v * stretch) * bump;
+    let mut ridge_vals = Vec::with_capacity(verts.len());
+    let mut displaced = Vec::with_capacity(verts.len());
+    for unit_v in &verts {
+        let p0 = *unit_v * 2.1 + Vec3::splat(3.7);
+        let fbm = smooth_noise3(p0, 0x11) * 0.58
+            + smooth_noise3(p0 * 2.15, 0x29) * 0.28
+            + smooth_noise3(p0 * 4.5, 0x57) * 0.14;
+        let ridged = 1.0 - (fbm * 2.0 - 1.0).abs();
+        let mut r_mod = 0.78 + fbm * 0.36 + ridged * 0.10;
+        let mut crater_shade = 0.0_f32;
+        for &(c_dir, c_rad, c_depth) in &craters {
+            let d = unit_v.distance(c_dir) / c_rad;
+            if d < 1.35 {
+                let bowl = (1.0 - (d * d)).max(0.0);
+                let rim = (-(d - 0.96).powi(2) * 28.0).exp() * 0.38;
+                r_mod += (-bowl * bowl + rim) * c_depth;
+                crater_shade += bowl * 0.24;
+            }
+        }
+        ridge_vals.push((ridged, crater_shade));
+        displaced.push((*unit_v * stretch) * r_mod);
     }
 
-    let mut positions: Vec<[f32; 3]> = Vec::with_capacity(tris.len() * 3);
-    let mut normals: Vec<[f32; 3]> = Vec::with_capacity(tris.len() * 3);
-    let mut uvs: Vec<[f32; 2]> = Vec::with_capacity(tris.len() * 3);
-    let mut colors: Vec<[f32; 4]> = Vec::with_capacity(tris.len() * 3);
-    let mut indices = Vec::with_capacity(tris.len() * 3);
-
-    for (t_idx, [i0, i1, i2]) in tris.into_iter().enumerate() {
-        let p0 = verts[i0];
-        let p1 = verts[i1];
-        let p2 = verts[i2];
-        let n = (p1 - p0).cross(p2 - p0).normalize_or(Vec3::Y);
-        let shade =
-            0.78 + (((t_idx as u32).wrapping_mul(2_654_435_761) >> 24) as f32 / 255.0) * 0.36;
-        let col = [0.46 * shade, 0.42 * shade, 0.40 * shade, 1.0];
-
-        let base = positions.len() as u32;
-        positions.extend_from_slice(&[p0.into(), p1.into(), p2.into()]);
-        normals.extend_from_slice(&[n.into(), n.into(), n.into()]);
-        uvs.extend_from_slice(&[[0.0, 0.0], [1.0, 0.0], [0.5, 1.0]]);
-        colors.extend_from_slice(&[col, col, col]);
-        indices.extend_from_slice(&[base, base + 1, base + 2]);
+    // Area-weighted smooth vertex normals eliminate boxy low-poly facets
+    let mut accum_norms = vec![Vec3::ZERO; displaced.len()];
+    for &[i0, i1, i2] in &tris {
+        let p0 = displaced[i0];
+        let p1 = displaced[i1];
+        let p2 = displaced[i2];
+        let face_n = (p1 - p0).cross(p2 - p0);
+        accum_norms[i0] += face_n;
+        accum_norms[i1] += face_n;
+        accum_norms[i2] += face_n;
     }
+
+    let positions: Vec<[f32; 3]> = displaced.iter().map(|v| (*v).into()).collect();
+    let normals: Vec<[f32; 3]> = accum_norms
+        .iter()
+        .enumerate()
+        .map(|(idx, n)| n.normalize_or(verts[idx]).into())
+        .collect();
+    let uvs: Vec<[f32; 2]> = verts
+        .iter()
+        .map(|u| {
+            [
+                u.z.atan2(u.x) / std::f32::consts::TAU + 0.5,
+                u.y.asin() / std::f32::consts::PI + 0.5,
+            ]
+        })
+        .collect();
+    let colors: Vec<[f32; 4]> = ridge_vals
+        .iter()
+        .map(|&(ridged, crater_shade)| {
+            let tone = (0.42 + ridged * 0.24 - crater_shade).clamp(0.20, 0.78);
+            [tone * 1.06, tone * 0.98, tone * 0.92, 1.0]
+        })
+        .collect();
+    let indices: Vec<u32> = tris
+        .into_iter()
+        .flat_map(|[i0, i1, i2]| [i0 as u32, i1 as u32, i2 as u32])
+        .collect();
 
     let mut mesh = Mesh::new(
         PrimitiveTopology::TriangleList,
@@ -864,12 +928,23 @@ pub fn build_faceted_asteroid_mesh(seed: u32) -> Mesh {
     mesh
 }
 
-/// Ensures procedural asteroid meshes/materials exist in [`UniverseOrigin`].
+/// Ensures procedural asteroid meshes/materials and Poly Haven photogrammetry moon-rock scenes exist.
 pub fn ensure_asteroid_assets(
     universe: &mut UniverseOrigin,
     meshes: &mut Assets<Mesh>,
     materials: &mut Assets<StandardMaterial>,
+    asset_server: &AssetServer,
 ) {
+    if universe.moon_rock_scenes.is_empty() {
+        for pid in ["moon_rock_01", "moon_rock_02"] {
+            universe.moon_rock_scenes.push(
+                asset_server.load(
+                    GltfAssetLabel::Scene(0)
+                        .from_asset(format!("assets/meshes/props/{pid}/{pid}.gltf")),
+                ),
+            );
+        }
+    }
     if !universe.asteroid_meshes.is_empty() {
         return;
     }
@@ -878,17 +953,19 @@ pub fn ensure_asteroid_assets(
             .asteroid_meshes
             .push(meshes.add(build_faceted_asteroid_mesh(10_000 + i * 7919)));
     }
-    for (r, g, b, metal) in [
-        (0.56_f32, 0.50_f32, 0.46_f32, 0.15_f32),
-        (0.42, 0.44, 0.49, 0.35),
-        (0.64, 0.46, 0.36, 0.12),
+    for (r, g, b, metal, rough) in [
+        (0.54_f32, 0.48_f32, 0.44_f32, 0.14_f32, 0.88_f32),
+        (0.38, 0.40, 0.46, 0.38, 0.72),
+        (0.62, 0.44, 0.34, 0.10, 0.90),
+        (0.46, 0.48, 0.40, 0.18, 0.85),
+        (0.30, 0.31, 0.36, 0.48, 0.68),
     ] {
         universe
             .asteroid_materials
             .push(materials.add(StandardMaterial {
                 base_color: Color::srgb(r, g, b),
                 metallic: metal,
-                perceptual_roughness: 0.86,
+                perceptual_roughness: rough,
                 ..default()
             }));
     }
@@ -930,29 +1007,40 @@ pub fn spawn_belt_asteroids(commands: &mut Commands, universe: &UniverseOrigin) 
 
             let local_pt = tilt * Vec3::new(angle.cos() * r, vertical, angle.sin() * r);
             let scale = 14.0 + (((h >> 24) & 0x1F) as f32) * 3.8;
-            let mesh = universe.asteroid_meshes[i % universe.asteroid_meshes.len()].clone();
-            let mat = universe.asteroid_materials[(i + b_idx) % universe.asteroid_materials.len()]
+            let spin_axis = Vec3::new(((h & 7) as f32) - 3.5, (((h >> 3) & 7) as f32) - 3.5, 1.2)
+                .normalize_or(Vec3::Y);
+            let spin_rate = 0.12 + (((h >> 6) & 0xF) as f32) * 0.025;
+            let ast = SpaceAsteroid {
+                cell: None,
+                radius_m: scale * 1.15,
+                hp: 2.0 + scale * 0.04,
+                spin_axis,
+                spin_rate,
+            };
+            if i.is_multiple_of(2) && !universe.moon_rock_scenes.is_empty() {
+                let scene =
+                    universe.moon_rock_scenes[(i / 2) % universe.moon_rock_scenes.len()].clone();
+                commands.spawn((
+                    VoidbreakerEntity,
+                    ast,
+                    WorldAssetRoot(scene),
+                    Transform::from_translation(center_render + local_pt)
+                        .with_scale(Vec3::splat(scale * 9.5)),
+                ));
+            } else {
+                let mesh = universe.asteroid_meshes[i % universe.asteroid_meshes.len()].clone();
+                let mat = universe.asteroid_materials
+                    [(i + b_idx) % universe.asteroid_materials.len()]
                 .clone();
-
-            commands.spawn((
-                VoidbreakerEntity,
-                SpaceAsteroid {
-                    cell: None,
-                    radius_m: scale * 1.15,
-                    hp: 2.0 + scale * 0.04,
-                    spin_axis: Vec3::new(
-                        ((h & 7) as f32) - 3.5,
-                        (((h >> 3) & 7) as f32) - 3.5,
-                        1.2,
-                    )
-                    .normalize_or(Vec3::Y),
-                    spin_rate: 0.12 + (((h >> 6) & 0xF) as f32) * 0.025,
-                },
-                Mesh3d(mesh),
-                MeshMaterial3d(mat),
-                Transform::from_translation(center_render + local_pt)
-                    .with_scale(Vec3::splat(scale)),
-            ));
+                commands.spawn((
+                    VoidbreakerEntity,
+                    ast,
+                    Mesh3d(mesh),
+                    MeshMaterial3d(mat),
+                    Transform::from_translation(center_render + local_pt)
+                        .with_scale(Vec3::splat(scale)),
+                ));
+            }
         }
     }
 }
@@ -1063,25 +1151,40 @@ pub fn stream_deep_space_asteroids(
 
             let rock_scale = 16.0 + (((h >> 24) & 0x1F) as f32) * 3.2;
             let render_pos = universe.world_to_render(world_pos);
-            let mesh = universe.asteroid_meshes[i % universe.asteroid_meshes.len()].clone();
-            let mat = universe.asteroid_materials
-                [(i + (h as usize)) % universe.asteroid_materials.len()]
-            .clone();
-            let ent = commands
-                .spawn((
-                    VoidbreakerEntity,
-                    SpaceAsteroid {
-                        cell: Some(cell),
-                        radius_m: rock_scale * 1.15,
-                        hp: 2.0 + rock_scale * 0.04,
-                        spin_axis: Vec3::new(1.0, ((h & 3) as f32) - 1.5, 0.7).normalize(),
-                        spin_rate: 0.14 + (((h >> 5) & 7) as f32) * 0.03,
-                    },
-                    Mesh3d(mesh),
-                    MeshMaterial3d(mat),
-                    Transform::from_translation(render_pos).with_scale(Vec3::splat(rock_scale)),
-                ))
-                .id();
+            let ast = SpaceAsteroid {
+                cell: Some(cell),
+                radius_m: rock_scale * 1.15,
+                hp: 2.0 + rock_scale * 0.04,
+                spin_axis: Vec3::new(1.0, ((h & 3) as f32) - 1.5, 0.7).normalize(),
+                spin_rate: 0.14 + (((h >> 5) & 7) as f32) * 0.03,
+            };
+            let ent = if i.is_multiple_of(2) && !universe.moon_rock_scenes.is_empty() {
+                let scene =
+                    universe.moon_rock_scenes[(i / 2) % universe.moon_rock_scenes.len()].clone();
+                commands
+                    .spawn((
+                        VoidbreakerEntity,
+                        ast,
+                        WorldAssetRoot(scene),
+                        Transform::from_translation(render_pos)
+                            .with_scale(Vec3::splat(rock_scale * 9.5)),
+                    ))
+                    .id()
+            } else {
+                let mesh = universe.asteroid_meshes[i % universe.asteroid_meshes.len()].clone();
+                let mat = universe.asteroid_materials
+                    [(i + (h as usize)) % universe.asteroid_materials.len()]
+                .clone();
+                commands
+                    .spawn((
+                        VoidbreakerEntity,
+                        ast,
+                        Mesh3d(mesh),
+                        MeshMaterial3d(mat),
+                        Transform::from_translation(render_pos).with_scale(Vec3::splat(rock_scale)),
+                    ))
+                    .id()
+            };
             spawned.push(ent);
         }
         universe.streamed_cells.insert(cell, spawned);

@@ -135,24 +135,30 @@ fn eval_ridged4(seed_lo: u32, seed_hi: u32, dir: vec3<f32>, freq: f32) -> f32 {
 }
 
 fn eval_height_m(dir: vec3<f32>) -> f32 {
+    let cont = eval_fbm4(params.seed_lo + 4099u, params.seed_hi, dir, params.noise_freq * 0.28);
     let base = eval_fbm4(params.seed_lo, params.seed_hi, dir, params.noise_freq);
     let ridge = eval_ridged4(params.seed_lo, params.seed_hi, dir, params.noise_freq * 1.75);
 
     var h_norm: f32 = 0.0;
     if (params.biome_id == 0u) {
-        // AridCanyon: terraced mesas + deep canyon cuts
-        let plateau = floor(base * 5.0 + 0.5) * 0.2;
-        let canyon = max(0.0, 1.0 - abs(base) * 3.5);
-        h_norm = (plateau * 0.55 + ridge * 0.45) - canyon * 0.65;
+        // AridCanyon: smooth terraced sandstone mesas + deep sweeping canyons
+        let mesa = base * 0.72 + sin(base * 12.566371) * 0.055;
+        let canyon = max(0.0, 1.0 - abs(cont * 2.4));
+        let ridge_peak = max(0.0, ridge - 0.35);
+        h_norm = (mesa + (ridge_peak * ridge_peak) * 1.1) - (canyon * canyon) * 0.68;
     } else if (params.biome_id == 1u) {
-        // OceanicArchipelago: island chains rising from sea-level (0.0)
-        h_norm = base * 0.8 + (ridge - 0.35) * 0.45;
+        // OceanicArchipelago: broad oceans, flat valleys & soaring continental mountain ranges
+        let highland_mask = clamp(cont * 1.8 + 0.35, 0.0, 1.0);
+        let peak = max(0.0, ridge - 0.32);
+        h_norm = cont * 1.15 + base * 0.35 + (peak * peak) * 1.45 * highland_mask;
     } else if (params.biome_id == 2u) {
-        // VolcanicBasalt: steep ridged basalt spires & calderas
-        h_norm = (ridge - 0.4) * 1.25 + base * 0.3;
+        // VolcanicBasalt: basaltic ash plains & sharp obsidian peaks
+        let peak = max(0.0, ridge - 0.38);
+        h_norm = (peak * peak) * 1.85 + cont * 0.45 + base * 0.25 - 0.15;
     } else {
-        // IceMoon: smooth icy basins + tectonic ridges
-        h_norm = base * 0.4 + max(0.0, ridge - 0.55) * 0.9;
+        // IceMoon: vast icy tundra basins + jagged glacial mountain ranges
+        let peak = max(0.0, ridge - 0.52);
+        h_norm = cont * 0.35 + base * 0.22 + (peak * peak) * 1.75;
     }
     return h_norm * params.amplitude_m;
 }
