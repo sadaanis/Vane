@@ -1,0 +1,24 @@
+[package]
+name = "vane-client-api"
+description = "Shared zero-fake-data HTTP/TLS client for Project Vane Control Plane (Ed25519 PoP Auth + encrypted session persistence, live World Catalog, Server Directory, and honest RTT probes)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+publish = false
+
+[dependencies]
+ed25519-dalek.workspace = true
+getrandom = "0.4"
+reqwest.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+vane-protocol.workspace = true
+vane-vault.workspace = true
+
+[lints]
+workspace = true

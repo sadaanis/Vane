@@ -2282,12 +2282,16 @@ pub fn drive_visual_qa_capture(
     }
 
     qa.settle_frames += 1;
+    let waiting_for_assets =
+        qa.shot_index <= 1 && !char_state.interior_nodes_bound && qa.settle_frames < 220;
     let target_wait = if qa.shot_index == 0 || qa.shot_index == 4 || qa.shot_index == 5 {
         65
+    } else if qa.shot_index == 1 {
+        55
     } else {
         40
     };
-    if qa.settle_frames >= target_wait && !qa.shot_triggered {
+    if !waiting_for_assets && qa.settle_frames >= target_wait && !qa.shot_triggered {
         qa.shot_triggered = true;
         let out_dir = PathBuf::from(dir_str);
         let _ = std::fs::create_dir_all(&out_dir);
@@ -2297,7 +2301,7 @@ pub fn drive_visual_qa_capture(
             .spawn(Screenshot::primary_window())
             .observe(save_to_disk(out_path));
     }
-    if qa.settle_frames >= target_wait + 8 {
+    if !waiting_for_assets && qa.settle_frames >= target_wait + 8 {
         qa.shot_index += 1;
         qa.settle_frames = 0;
         qa.shot_triggered = false;

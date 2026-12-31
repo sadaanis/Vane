@@ -6,6 +6,7 @@
 //! surface transitions (`voidbreaker_planet_lod`), `B` Pulse Drive (`14,000 m/s`),
 //! `J` Hyperdrive system jumps, and the aerospace vector visor HUD (`voidbreaker_hud`).
 
+use bevy::camera::Hdr;
 use bevy::camera::visibility::RenderLayers;
 use bevy::core_pipeline::tonemapping::Tonemapping;
 use bevy::ecs::system::SystemParam;
@@ -943,7 +944,7 @@ fn sync_voidbreaker_arena(
             5.0,
         );
 
-        clear_color.0 = Color::srgb(0.010, 0.014, 0.024);
+        clear_color.0 = Color::srgb(0.004, 0.006, 0.014);
         spawn_star_system_celestials(
             &mut commands,
             &mut universe,
@@ -1199,9 +1200,9 @@ fn spawn_player_camera_sky_and_raiders(
             clear_color: ClearColorConfig::Default,
             ..default()
         },
+        Hdr,
         Msaa::Off,
-        Bloom::NATURAL,
-        Tonemapping::TonyMcMapface,
+        Tonemapping::None,
         Projection::Perspective(PerspectiveProjection {
             fov: 70.0_f32.to_radians(),
             near: 0.5,
@@ -1222,6 +1223,7 @@ fn spawn_player_camera_sky_and_raiders(
                 clear_color: ClearColorConfig::None,
                 ..default()
             },
+            Hdr,
             Msaa::Off,
             AtmosphereSettings {
                 transmittance_lut_size: UVec2::new(128, 64),
@@ -1233,13 +1235,12 @@ fn spawn_player_camera_sky_and_raiders(
                 sky_view_lut_samples: 12,
                 aerial_view_lut_size: UVec3::new(16, 16, 16),
                 aerial_view_lut_samples: 8,
-                aerial_view_lut_max_distance: 64_000.0,
+                aerial_view_lut_max_distance: 32_000.0,
                 sky_max_samples: 12,
                 rendering_method: AtmosphereMode::LookupTexture,
             },
             AtmosphereEnvironmentMapLight::default(),
-            Bloom::NATURAL,
-            Tonemapping::TonyMcMapface,
+            Tonemapping::None,
             Projection::Perspective(PerspectiveProjection {
                 fov: 70.0_f32.to_radians(),
                 near: 0.05,
@@ -1285,9 +1286,14 @@ fn spawn_player_camera_sky_and_raiders(
             clear_color: ClearColorConfig::None,
             ..default()
         },
+        Hdr,
         Msaa::Off,
-        Bloom::NATURAL,
-        Tonemapping::TonyMcMapface,
+        Bloom {
+            intensity: 0.12,
+            low_frequency_boost: 0.25,
+            ..Bloom::NATURAL
+        },
+        Tonemapping::AgX,
         Projection::Perspective(PerspectiveProjection {
             fov: 58.0_f32.to_radians(),
             near: 0.05,
@@ -1412,7 +1418,7 @@ fn handle_hyperdrive_jump(
         let target_sys_name = universe.system_name.clone();
         align_arena_spawn_pose(&mut arena, &universe);
         arena.in_atmosphere = false;
-        clear_color.0 = Color::srgb(0.010, 0.014, 0.024);
+        clear_color.0 = Color::srgb(0.004, 0.006, 0.014);
 
         spawn_star_system_celestials(
             &mut commands,

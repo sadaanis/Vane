@@ -8,12 +8,14 @@ members = [
     "Vane/core/vane-asset-guid",
     "Vane/core/vane-branding",
     "Vane/core/vane-causal-debug",
+    "Vane/core/vane-client-api",
     "Vane/core/vane-coedit",
     "Vane/core/vane-data-asset",
     "Vane/core/vane-deploy",
     "Vane/core/vane-export-cli",
     "Vane/core/vane-feel",
     "Vane/core/vane-fracture",
+    "Vane/core/vane-glass-wgpu",
     "Vane/core/vane-i18n",
     "Vane/core/vane-lookdev",
     "Vane/core/vane-migrate",
@@ -92,11 +94,13 @@ vane-architect = { path = "Vane/core/vane-architect" }
 vane-asset-guid = { path = "Vane/core/vane-asset-guid" }
 vane-branding = { path = "Vane/core/vane-branding" }
 vane-causal-debug = { path = "Vane/core/vane-causal-debug" }
+vane-client-api = { path = "Vane/core/vane-client-api" }
 vane-coedit = { path = "Vane/core/vane-coedit" }
 vane-data-asset = { path = "Vane/core/vane-data-asset" }
 vane-deploy = { path = "Vane/core/vane-deploy" }
 vane-feel = { path = "Vane/core/vane-feel" }
 vane-fracture = { path = "Vane/core/vane-fracture" }
+vane-glass-wgpu = { path = "Vane/core/vane-glass-wgpu" }
 vane-i18n = { path = "Vane/core/vane-i18n" }
 vane-lookdev = { path = "Vane/core/vane-lookdev" }
 vane-migrate = { path = "Vane/core/vane-migrate" }
@@ -204,6 +208,7 @@ landlock = "0.4.8"
 leafwing-input-manager = { version = "0.22.0", default-features = false, features = ["keyboard", "mouse", "gamepad"] }
 libc = "0.2"
 lightyear = { version = "0.31.0", default-features = false, features = ["std", "client", "server", "replication", "prediction", "interpolation", "deterministic", "leafwing", "compression_lz4", "debug", "raw_connection"] }
+liquid-rust = "0.2.6"
 loro = "1.21.4"
 lz4_flex = "0.14"
 meshopt-pure = "1.3.0"
@@ -221,6 +226,7 @@ redb = "5.0.1"
 reqwest = { version = "0.13.5", default-features = false, features = ["rustls", "http2"] }
 rmcp = { version = "3.12.1", default-features = false, features = ["server", "macros", "schemars", "transport-io", "transport-streamable-http-server"] }
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+rust-glass = "0.5.1"
 rustrict = "0.7.39"
 schemars = "1.0"
 seccompiler = "0.5.0"

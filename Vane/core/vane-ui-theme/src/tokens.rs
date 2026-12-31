@@ -1,11 +1,12 @@
 //! Aerospace-precision dark theme tokens mapped from `vane-branding::tokens` into `egui 0.36`.
 
-use bevy_egui::egui::{self, Color32, CornerRadius, Stroke, Visuals};
+use bevy_egui::egui::{self, Color32, CornerRadius, Frame, Stroke, Visuals};
 use vane_branding::tokens::{
     ACCENT_HOVER, ACCENT_PRIMARY, BG_CANVAS, BG_ELEVATED, BG_SURFACE, BORDER_SUBTLE,
     RADIUS_CARD_PX, RADIUS_CONTROL_PX, RADIUS_STUDIO_DENSE_PX, Rgb8, STATUS_ERR, STATUS_OK,
     STATUS_WARN, TEXT_MUTED, TEXT_PRIMARY,
 };
+use vane_glass_wgpu::GlassSurfaceMode;
 
 /// Converts an 8-bit [`Rgb8`] brand token into an opaque [`egui::Color32`].
 pub const fn rgb(c: Rgb8) -> Color32 {
@@ -70,53 +71,119 @@ pub const HAIRLINE_STROKE: Stroke = Stroke {
     color: COLOR_BORDER_SUBTLE,
 };
 
-/// Builds the canonical Project Vane dark [`egui::Visuals`].
+/// Luminous 1 px Apple-style specular glass rim stroke (`rgba(255, 255, 255, 36)`).
+pub const COLOR_GLASS_RIM: Color32 = Color32::from_rgba_premultiplied(36, 36, 36, 36);
+
+/// Builds the canonical Project Vane dark [`egui::Visuals`] in `CrispSolid` mode.
 pub fn vane_visuals() -> Visuals {
+    vane_visuals_for_mode(GlassSurfaceMode::CrispSolid)
+}
+
+/// Builds Project Vane visuals adapted for `LiquidGlass`, `Frosted`, or `CrispSolid` mode.
+pub fn vane_visuals_for_mode(mode: GlassSurfaceMode) -> Visuals {
     let mut v = Visuals::dark();
+    let (panel_fill, window_fill, widget_bg, border_stroke, card_radius, ctrl_radius) = match mode {
+        GlassSurfaceMode::LiquidGlass => (
+            Color32::from_rgba_unmultiplied(12, 16, 24, 138),
+            Color32::from_rgba_unmultiplied(12, 16, 24, 165),
+            Color32::from_rgba_unmultiplied(28, 36, 48, 155),
+            Stroke::new(1.0, COLOR_GLASS_RIM),
+            CornerRadius::same(14),
+            CornerRadius::same(8),
+        ),
+        GlassSurfaceMode::Frosted => (
+            Color32::from_rgba_unmultiplied(15, 20, 29, 205),
+            Color32::from_rgba_unmultiplied(15, 20, 29, 222),
+            Color32::from_rgba_unmultiplied(26, 35, 48, 215),
+            Stroke::new(1.0, Color32::from_rgba_unmultiplied(255, 255, 255, 22)),
+            CornerRadius::same(12),
+            CornerRadius::same(7),
+        ),
+        GlassSurfaceMode::CrispSolid => (
+            COLOR_BG_SURFACE,
+            COLOR_BG_SURFACE,
+            COLOR_BG_ELEVATED,
+            HAIRLINE_STROKE,
+            CORNER_CARD,
+            CORNER_CONTROL,
+        ),
+    };
+
     v.override_text_color = Some(COLOR_TEXT_PRIMARY);
-    v.panel_fill = COLOR_BG_SURFACE;
-    v.window_fill = COLOR_BG_SURFACE;
-    v.window_stroke = HAIRLINE_STROKE;
-    v.window_corner_radius = CORNER_CARD;
-    v.menu_corner_radius = CORNER_CONTROL;
-    v.extreme_bg_color = COLOR_BG_CANVAS;
-    v.faint_bg_color = COLOR_BG_ELEVATED;
-    v.selection.bg_fill = rgba(ACCENT_PRIMARY, 56);
+    v.panel_fill = panel_fill;
+    v.window_fill = window_fill;
+    v.window_stroke = border_stroke;
+    v.window_corner_radius = card_radius;
+    v.menu_corner_radius = ctrl_radius;
+    v.extreme_bg_color = match mode {
+        GlassSurfaceMode::LiquidGlass => Color32::from_rgba_unmultiplied(8, 11, 16, 130),
+        GlassSurfaceMode::Frosted => Color32::from_rgba_unmultiplied(9, 13, 19, 190),
+        GlassSurfaceMode::CrispSolid => COLOR_BG_CANVAS,
+    };
+    v.faint_bg_color = widget_bg;
+    v.selection.bg_fill = rgba(ACCENT_PRIMARY, 64);
     v.selection.stroke = Stroke::new(1.0, COLOR_ACCENT_PRIMARY);
 
-    v.widgets.noninteractive.bg_fill = COLOR_BG_SURFACE;
-    v.widgets.noninteractive.weak_bg_fill = COLOR_BG_SURFACE;
-    v.widgets.noninteractive.bg_stroke = HAIRLINE_STROKE;
+    v.widgets.noninteractive.bg_fill = panel_fill;
+    v.widgets.noninteractive.weak_bg_fill = panel_fill;
+    v.widgets.noninteractive.bg_stroke = border_stroke;
     v.widgets.noninteractive.fg_stroke = Stroke::new(1.0, COLOR_TEXT_MUTED);
-    v.widgets.noninteractive.corner_radius = CORNER_CONTROL;
+    v.widgets.noninteractive.corner_radius = ctrl_radius;
 
-    v.widgets.inactive.bg_fill = COLOR_BG_ELEVATED;
-    v.widgets.inactive.weak_bg_fill = COLOR_BG_ELEVATED;
-    v.widgets.inactive.bg_stroke = HAIRLINE_STROKE;
+    v.widgets.inactive.bg_fill = widget_bg;
+    v.widgets.inactive.weak_bg_fill = widget_bg;
+    v.widgets.inactive.bg_stroke = border_stroke;
     v.widgets.inactive.fg_stroke = Stroke::new(1.0, COLOR_TEXT_PRIMARY);
-    v.widgets.inactive.corner_radius = CORNER_CONTROL;
+    v.widgets.inactive.corner_radius = ctrl_radius;
 
-    v.widgets.hovered.bg_fill = COLOR_BG_ELEVATED;
-    v.widgets.hovered.weak_bg_fill = COLOR_BG_ELEVATED;
+    v.widgets.hovered.bg_fill = rgba(BG_ELEVATED, 225);
+    v.widgets.hovered.weak_bg_fill = rgba(BG_ELEVATED, 225);
     v.widgets.hovered.bg_stroke = Stroke::new(1.0, COLOR_ACCENT_HOVER);
     v.widgets.hovered.fg_stroke = Stroke::new(1.0, COLOR_TEXT_PRIMARY);
-    v.widgets.hovered.corner_radius = CORNER_CONTROL;
+    v.widgets.hovered.corner_radius = ctrl_radius;
 
     v.widgets.active.bg_fill = COLOR_ACCENT_PRIMARY;
     v.widgets.active.weak_bg_fill = COLOR_ACCENT_PRIMARY;
     v.widgets.active.bg_stroke = Stroke::new(1.0, COLOR_ACCENT_HOVER);
     v.widgets.active.fg_stroke = Stroke::new(1.0, COLOR_BG_CANVAS);
-    v.widgets.active.corner_radius = CORNER_CONTROL;
+    v.widgets.active.corner_radius = ctrl_radius;
 
     v
 }
 
+/// Returns a panel [`Frame`] styled cleanly for the active [`GlassSurfaceMode`].
+pub fn glass_panel_frame(mode: GlassSurfaceMode, margin: i8) -> Frame {
+    let (fill, stroke, radius) = match mode {
+        GlassSurfaceMode::LiquidGlass => (
+            Color32::from_rgba_unmultiplied(12, 16, 24, 128),
+            Stroke::new(1.0, COLOR_GLASS_RIM),
+            CornerRadius::same(12),
+        ),
+        GlassSurfaceMode::Frosted => (
+            Color32::from_rgba_unmultiplied(14, 19, 28, 196),
+            Stroke::new(1.0, Color32::from_rgba_unmultiplied(255, 255, 255, 22)),
+            CornerRadius::same(10),
+        ),
+        GlassSurfaceMode::CrispSolid => (COLOR_BG_SURFACE, HAIRLINE_STROKE, CORNER_STUDIO_DENSE),
+    };
+    Frame::NONE
+        .fill(fill)
+        .stroke(stroke)
+        .corner_radius(radius)
+        .inner_margin(egui::Margin::same(margin))
+}
+
 /// Applies Project Vane's industrial-precision visuals and typography spacing to an [`egui::Context`].
 pub fn apply_vane_theme(ctx: &egui::Context) {
-    ctx.set_visuals(vane_visuals());
+    apply_vane_theme_with_mode(ctx, GlassSurfaceMode::CrispSolid);
+}
+
+/// Applies Project Vane visuals configured for the requested [`GlassSurfaceMode`].
+pub fn apply_vane_theme_with_mode(ctx: &egui::Context, mode: GlassSurfaceMode) {
+    ctx.set_visuals(vane_visuals_for_mode(mode));
     ctx.style_mut_of(egui::Theme::Dark, |style| {
-        style.spacing.item_spacing = egui::vec2(8.0, 8.0);
+        style.spacing.item_spacing = egui::vec2(8.0, 7.0);
         style.spacing.button_padding = egui::vec2(12.0, 6.0);
-        style.spacing.window_margin = egui::Margin::same(16);
+        style.spacing.window_margin = egui::Margin::same(14);
     });
 }

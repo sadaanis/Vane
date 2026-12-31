@@ -1573,7 +1573,7 @@ pub fn render_voidbreaker_hud(
         && arena.toast_timer > 0.0
     {
         egui::Area::new(egui::Id::new("voidbreaker_toast"))
-            .anchor(egui::Align2::CENTER_TOP, egui::vec2(0.0, 58.0))
+            .anchor(egui::Align2::CENTER_TOP, egui::vec2(0.0, 74.0))
             .interactable(false)
             .show(ctx, |ui| {
                 hud_card_frame(

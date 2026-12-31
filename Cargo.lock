@@ -8792,6 +8792,18 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "32a66949e030da00e8c7d4434b251670a91556f4144941d37452769c25d58a53"
 
 [[package]]
+name = "liquid-rust"
+version = "0.2.6"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "68ec1a5666e51fe00f10ec48e78745a33c44d13f499b4612463c8899c35ea724"
+dependencies = [
+ "bytemuck",
+ "glam 0.34.3",
+ "slotmap",
+ "wgpu",
+]
+
+[[package]]
 name = "litemap"
 version = "0.8.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -14760,6 +14772,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "vane-client-api"
+version = "1.0.0"
+dependencies = [
+ "ed25519-dalek",
+ "getrandom 0.4.3",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "tokio",
+ "vane-protocol",
+ "vane-vault",
+]
+
+[[package]]
 name = "vane-client-app"
 version = "1.0.0"
 dependencies = [
@@ -14942,6 +14969,17 @@ dependencies = [
  "uvunwrap",
  "vane-protocol",
  "vane-shader-guard",
+ "wgpu",
+]
+
+[[package]]
+name = "vane-glass-wgpu"
+version = "1.0.0"
+dependencies = [
+ "bevy",
+ "liquid-rust",
+ "serde",
+ "serde_json",
  "wgpu",
 ]
 
@@ -15494,6 +15532,7 @@ version = "1.0.0"
 dependencies = [
  "bevy_egui",
  "vane-branding",
+ "vane-glass-wgpu",
 ]
 
 [[package]]

@@ -250,7 +250,7 @@ pub fn spawn_star_system_celestials(
         both_layers,
         DirectionalLight {
             color: Color::srgb(star_light_rgb[0], star_light_rgb[1], star_light_rgb[2]),
-            illuminance: 72_000.0,
+            illuminance: 26_000.0,
             shadow_maps_enabled: true,
             ..default()
         },
@@ -264,10 +264,10 @@ pub fn spawn_star_system_celestials(
         Transform::from_rotation(Quat::from_euler(EulerRot::XYZ, -0.35, -0.45, 0.0)),
     ));
 
-    // Ambient cosmic fill so planet night-sides remain readable starlit silhouettes.
+    // Ambient cosmic fill so planet night-sides remain readable without washing out deep space.
     commands.insert_resource(GlobalAmbientLight {
-        color: Color::srgb(0.42, 0.56, 0.82),
-        brightness: 420.0,
+        color: Color::srgb(0.28, 0.42, 0.72),
+        brightness: 85.0,
         affects_lightmapped_meshes: true,
     });
 
@@ -402,7 +402,7 @@ pub fn spawn_star_system_celestials(
                         cloud_band_params: Vec4::new(
                             cloud_base_m,
                             cloud_top_m,
-                            cloud_opacity.clamp(0.48, 0.68),
+                            cloud_opacity.clamp(0.32, 0.52),
                             1.85,
                         ),
                         sun_dir_time: Vec4::new(0.45, 0.78, 0.43, 0.0),
@@ -879,7 +879,7 @@ pub fn update_planet_lod_and_atmosphere(
             if light_dir.length_squared() > 1e-4 {
                 sun_tf.rotation = Quat::from_rotation_arc(Vec3::NEG_Z, light_dir);
             }
-            sun_light.illuminance = 72_000.0 * ring_shadow_mult;
+            sun_light.illuminance = 26_000.0 * ring_shadow_mult;
         }
     }
 
@@ -1001,7 +1001,7 @@ pub fn update_planet_lod_and_atmosphere(
     };
 
     // Smooth space -> planet atmosphere sky transition & daytime starfield washout
-    let space_bg = [0.010_f32, 0.014_f32, 0.024_f32];
+    let space_bg = [0.004_f32, 0.006_f32, 0.014_f32];
     clear_color.0 = Color::srgb(
         space_bg[0] + (nearest_sky_rgb[0] - space_bg[0]) * nearest_atmo_t,
         space_bg[1] + (nearest_sky_rgb[1] - space_bg[1]) * nearest_atmo_t,
@@ -1641,15 +1641,15 @@ fn build_planetary_scattering_medium() -> ScatteringMedium {
         [
             ScatteringTerm {
                 absorption: Vec3::ZERO,
-                scattering: Vec3::new(6.8e-6, 1.58e-5, 3.85e-5),
-                falloff: Falloff::Exponential { scale: 0.18 },
+                scattering: Vec3::new(4.8e-6, 1.18e-5, 3.25e-5),
+                falloff: Falloff::Exponential { scale: 0.12 },
                 phase: PhaseFunction::Rayleigh,
             },
             ScatteringTerm {
-                absorption: Vec3::splat(0.4e-6),
-                scattering: Vec3::splat(2.1e-6),
-                falloff: Falloff::Exponential { scale: 0.05 },
-                phase: PhaseFunction::Mie { asymmetry: 0.76 },
+                absorption: Vec3::splat(0.3e-6),
+                scattering: Vec3::splat(0.85e-6),
+                falloff: Falloff::Exponential { scale: 0.04 },
+                phase: PhaseFunction::Mie { asymmetry: 0.80 },
             },
             ScatteringTerm {
                 absorption: Vec3::new(0.85e-6, 2.4e-6, 0.12e-6),

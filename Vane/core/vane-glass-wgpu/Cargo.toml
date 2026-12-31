@@ -1,0 +1,32 @@
+[package]
+name = "vane-glass-wgpu"
+description = "Unified custom wgpu 30 Apple-style Liquid Glass engine (liquid-rust 0.2.6 Bevy 0.20 RenderApp pass + shared togglable GlassSurfaceConfig)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+publish = false
+
+[features]
+default = ["bevy-render"]
+bevy-render = [
+    "dep:bevy",
+    "dep:liquid-rust",
+    "dep:wgpu",
+]
+
+[dependencies]
+bevy = { workspace = true, optional = true, features = [
+    "bevy_camera",
+    "bevy_core_pipeline",
+    "bevy_render",
+] }
+liquid-rust = { workspace = true, optional = true }
+serde.workspace = true
+serde_json.workspace = true
+wgpu = { workspace = true, optional = true }
+
+[lints]
+workspace = true
