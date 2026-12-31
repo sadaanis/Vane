@@ -9,6 +9,7 @@ pub mod audio_mixer_ui;
 pub mod checkpoints;
 pub mod command_bar;
 pub mod console;
+pub mod controller_dev_tools;
 pub mod desync_detector;
 pub mod dwarf_debug;
 pub mod gizmos;
@@ -36,8 +37,23 @@ use thiserror::Error;
 use vane_traits::WasmHostError;
 use vane_ui_theme::tokens;
 
+pub use vane_2d_studio;
+pub use vane_anim;
+pub use vane_anim_studio;
+pub use vane_asset_guid;
 pub use vane_client_app::VaneClientConfig;
+pub use vane_coedit;
+pub use vane_data_asset;
+pub use vane_fracture;
+pub use vane_lookdev;
+pub use vane_modeler;
+pub use vane_node_script;
+pub use vane_pcg;
+pub use vane_prefab;
+pub use vane_rig;
+pub use vane_sequencer;
 pub use vane_server_app::SupervisorConfig;
+pub use vane_upscale;
 
 pub use assets_panel::{StudioAssetEntry, StudioAssetKind, StudioAssetsState};
 pub use audio_mixer_ui::{AudioBusStrip, StudioAudioMixerState, VANE_TARGET_LUFS};
@@ -46,6 +62,9 @@ pub use command_bar::{COMMAND_BAR_HEIGHT_PX, StudioCommandBarState, StudioPlaySt
 pub use console::{
     ConsoleEntry, ConsoleSeverity, StudioConsoleLog, drain_fallback_errors_system,
     install_studio_error_handler, studio_fallback_error_handler,
+};
+pub use controller_dev_tools::{
+    ControllerDevToolsState, GlyphPreviewProfile, HapticCurve, HapticKeyframe,
 };
 pub use desync_detector::{DesyncDetector, DesyncReport, SimSystemFn};
 pub use dwarf_debug::VbtBreakpointMapper;
@@ -145,7 +164,8 @@ impl Plugin for VaneStudioAppPlugin {
             .init_resource::<DesyncDetector>()
             .init_resource::<PanicProofEditorHost>()
             .init_resource::<CrdtUndoJournal>()
-            .init_resource::<VbtBreakpointMapper>();
+            .init_resource::<VbtBreakpointMapper>()
+            .init_resource::<ControllerDevToolsState>();
 
         if app.is_plugin_added::<EguiPlugin>() {
             app.add_systems(EguiPrimaryContextPass, studio_ui_system);

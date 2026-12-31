@@ -7,6 +7,7 @@ pub mod gi_ladder;
 pub mod hdr_swapchain;
 pub mod pso_cache;
 pub mod scopes_compute;
+pub mod solari_gi;
 
 use bevy::prelude::*;
 use thiserror::Error;
@@ -28,6 +29,7 @@ pub use pso_cache::{
 pub use scopes_compute::{
     AGX_HDR_WGSL, GpuScopesAnalyzer, SCOPES_COMPUTE_WGSL, ScopesReport, validate_render_shaders,
 };
+pub use solari_gi::{SolariGiState, solari_feature_compiled};
 
 /// Errors produced by `vane-render` LUT parsing, shader validation, or GPU compute scopes.
 #[derive(Debug, Error)]
@@ -52,6 +54,7 @@ impl Plugin for VaneRenderPlugin {
         app.init_resource::<HdrPipelineState>()
             .init_resource::<VaneColorGradingConfig>()
             .init_resource::<GiLadderConfig>()
-            .init_resource::<PsoCacheManager>();
+            .init_resource::<PsoCacheManager>()
+            .init_resource::<SolariGiState>();
     }
 }

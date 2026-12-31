@@ -798,7 +798,7 @@ version = "4.8.2-rc.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "24f829a3d11321546c606c8bf999f5e80656270dc47afaa2d1ba3d8745a6336c"
 dependencies = [
- "bindgen",
+ "bindgen 0.72.1",
  "zip",
 ]
 
@@ -1120,6 +1120,7 @@ dependencies = [
  "bevy_render",
  "bevy_shader",
  "bevy_utils",
+ "dlss_wgpu",
  "tracing",
 ]
 
@@ -2499,6 +2500,38 @@ dependencies = [
 ]
 
 [[package]]
+name = "bevy_solari"
+version = "0.20.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "17e09260dd2001f2aeccc671a27ca71fc78f4da211a128596f1014e44424960b"
+dependencies = [
+ "bevy_anti_alias",
+ "bevy_app",
+ "bevy_asset",
+ "bevy_camera",
+ "bevy_color",
+ "bevy_core_pipeline",
+ "bevy_derive",
+ "bevy_diagnostic",
+ "bevy_ecs",
+ "bevy_image",
+ "bevy_light",
+ "bevy_math",
+ "bevy_mesh",
+ "bevy_pbr",
+ "bevy_platform",
+ "bevy_reflect",
+ "bevy_render",
+ "bevy_shader",
+ "bevy_transform",
+ "bevy_utils",
+ "bytemuck",
+ "derive_more",
+ "tracing",
+ "wgpu",
+]
+
+[[package]]
 name = "bevy_sprite"
 version = "0.20.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2821,6 +2854,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "bevy_vello"
+version = "0.15.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "cb3191ac6f3f0a76875e3c8295cd2e8aab429b2677f523232465ef8ecd648dff"
+dependencies = [
+ "bevy",
+ "thiserror 2.0.21",
+ "tracing",
+ "vello",
+ "vello_encoding",
+]
+
+[[package]]
 name = "bevy_vrm1"
 version = "0.11.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2968,7 +3014,7 @@ dependencies = [
  "bitflags 2.13.2",
  "cexpr",
  "clang-sys",
- "itertools 0.10.5",
+ "itertools 0.12.1",
  "log",
  "prettyplease",
  "proc-macro2",
@@ -2977,6 +3023,25 @@ dependencies = [
  "rustc-hash 2.1.3",
  "shlex 1.3.0",
  "syn 2.0.119",
+]
+
+[[package]]
+name = "bindgen"
+version = "0.73.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "787ef8ef523575546b106a58213d6e6b06198a05c2f757258c68a74273670cfa"
+dependencies = [
+ "bitflags 2.13.2",
+ "cexpr",
+ "clang-sys",
+ "log",
+ "prettyplease",
+ "proc-macro2",
+ "quote",
+ "regex",
+ "rustc-hash 2.1.3",
+ "shlex 2.0.1",
+ "syn 3.0.10",
 ]
 
 [[package]]
@@ -4537,6 +4602,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "dlss_wgpu"
+version = "6.0.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "352bee62bf92cc42f47a46495793578d6603e79e8de39103b1f9b9b6f5016dd8"
+dependencies = [
+ "ash",
+ "bindgen 0.73.2",
+ "bitflags 2.13.2",
+ "cc",
+ "thiserror 2.0.21",
+ "uuid",
+ "wgpu",
+]
+
+[[package]]
 name = "doc-comment"
 version = "0.3.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4727,6 +4807,29 @@ dependencies = [
  "smallvec",
  "unicode-segmentation",
  "web-sys",
+]
+
+[[package]]
+name = "egui-scale"
+version = "0.6.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "16194efd2800275df80448afa0ee11d3e23ce0220f6754e1af53fec8e9b7467a"
+dependencies = [
+ "egui",
+]
+
+[[package]]
+name = "egui-snarl"
+version = "0.12.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "247c36a1f3b71fb25597f16f9396687641fec220a8116d5093941138fae59e61"
+dependencies = [
+ "ahash",
+ "egui",
+ "egui-scale",
+ "serde",
+ "slab",
+ "smallvec",
 ]
 
 [[package]]
@@ -4955,7 +5058,7 @@ dependencies = [
  "profiling",
  "self_cell",
  "serde",
- "skrifa",
+ "skrifa 0.44.0",
  "smallvec",
  "unicode-general-category",
  "unicode-segmentation",
@@ -5462,7 +5565,7 @@ dependencies = [
  "linebender_resource_handle",
  "memmap2",
  "parlance",
- "read-fonts",
+ "read-fonts 0.41.0",
  "smallvec",
 ]
 
@@ -5568,6 +5671,17 @@ dependencies = [
  "futures-core",
  "futures-task",
  "futures-util",
+]
+
+[[package]]
+name = "futures-intrusive"
+version = "0.5.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1d930c203dd0b6ff06e0201a4a2fe9149b43c684fd4420555b26d21b1a02956f"
+dependencies = [
+ "futures-core",
+ "lock_api",
+ "parking_lot",
 ]
 
 [[package]]
@@ -6166,7 +6280,7 @@ dependencies = [
  "hashbrown 0.17.2",
  "log",
  "peniko",
- "skrifa",
+ "skrifa 0.44.0",
  "smallvec",
  "vello_common",
 ]
@@ -6316,6 +6430,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "6b17e70c989c36bad147b27a58d148c0741c51448aa5653436547323e524d0ab"
 dependencies = [
  "euclid",
+ "svg_fmt",
 ]
 
 [[package]]
@@ -6387,7 +6502,7 @@ checksum = "c03d949a14aa089bbb282f7dd76a498a7f684428e4257202efc119ec010376f9"
 dependencies = [
  "bitflags 2.13.2",
  "bytemuck",
- "read-fonts",
+ "read-fonts 0.41.0",
  "smallvec",
 ]
 
@@ -10448,7 +10563,7 @@ dependencies = [
  "linebender_resource_handle",
  "parlance",
  "parley_data",
- "skrifa",
+ "skrifa 0.44.0",
 ]
 
 [[package]]
@@ -11564,6 +11679,7 @@ checksum = "fb39b166781f92d482534ef4b4b1b2568f42613b53e5b6c160e24cfbfa30926d"
 dependencies = [
  "either",
  "rayon-core",
+ "wasm_sync",
 ]
 
 [[package]]
@@ -11574,6 +11690,7 @@ checksum = "22e18b0f0062d30d4230b2e85ff77fdfe4326feb054b9783a3460d8435c8ab91"
 dependencies = [
  "crossbeam-deque",
  "crossbeam-utils",
+ "wasm_sync",
 ]
 
 [[package]]
@@ -11613,6 +11730,20 @@ dependencies = [
  "bytemuck",
  "font-types",
  "once_cell",
+]
+
+[[package]]
+name = "read-fonts"
+version = "0.47.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a39d2f8f681030a7bcbbcf3e8568775ac2393afd51401a2e2133ee89e3953897"
+dependencies = [
+ "bytemuck",
+ "foldhash 0.2.0",
+ "font-types",
+ "once_cell",
+ "smallvec",
+ "yoke",
 ]
 
 [[package]]
@@ -12722,7 +12853,20 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "819ab7d62b1d3e72d9d9dea5650bac30424f9111364bb94928dbf5ecad1baa68"
 dependencies = [
  "bytemuck",
- "read-fonts",
+ "read-fonts 0.41.0",
+]
+
+[[package]]
+name = "skrifa"
+version = "0.50.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e85ba678a6023a063d0a78c8770f1c166674ef46af13523d05eff67430f79dfe"
+dependencies = [
+ "bytemuck",
+ "once_cell",
+ "read-fonts 0.47.0",
+ "smallvec",
+ "yoke",
 ]
 
 [[package]]
@@ -12730,6 +12874,9 @@ name = "slab"
 version = "0.4.12"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0c790de23124f9ab44544d7ac05d60440adc586479ce501c1d6d7da3cd8c9cf5"
+dependencies = [
+ "serde",
+]
 
 [[package]]
 name = "slotmap"
@@ -13051,12 +13198,18 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "13c2bddecc57b384dee18652358fb23172facb8a2c51ccc10d74c157bdea3292"
 
 [[package]]
+name = "svg_fmt"
+version = "0.4.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0193cc4331cfd2f3d2011ef287590868599a2f33c3e69bc22c1a3d3acf9e02fb"
+
+[[package]]
 name = "swash"
 version = "0.2.10"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "6c2499c2d826531388872b2268718aed907a39bd785ab0dcfe57fab26283f92e"
 dependencies = [
- "skrifa",
+ "skrifa 0.44.0",
  "yazi",
  "zeno",
 ]
@@ -14344,6 +14497,33 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ba73ea9cf16a25df0c8caa16c51acb937d5712a8429db78a3ee29d5dcacd3a65"
 
 [[package]]
+name = "vane-2d-studio"
+version = "0.3.0-alpha.2"
+dependencies = [
+ "bevy_vello",
+ "glam 0.33.12",
+ "serde",
+]
+
+[[package]]
+name = "vane-anim"
+version = "0.3.0-alpha.2"
+dependencies = [
+ "glam 0.33.12",
+ "serde",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "vane-anim-studio"
+version = "0.3.0-alpha.2"
+dependencies = [
+ "glam 0.33.12",
+ "serde",
+ "vane-anim",
+]
+
+[[package]]
 name = "vane-asset-guid"
 version = "0.3.0-alpha.2"
 dependencies = [
@@ -14447,6 +14627,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "vane-coedit"
+version = "0.3.0-alpha.2"
+dependencies = [
+ "glam 0.33.12",
+ "loro",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "vane-data-asset"
 version = "0.3.0-alpha.2"
 dependencies = [
@@ -14468,6 +14659,16 @@ dependencies = [
  "vane-stream",
  "vane-traits",
  "wgpu",
+]
+
+[[package]]
+name = "vane-fracture"
+version = "0.3.0-alpha.2"
+dependencies = [
+ "glam 0.33.12",
+ "serde",
+ "vane-physics",
+ "voronoid",
 ]
 
 [[package]]
@@ -14544,6 +14745,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "vane-lookdev"
+version = "0.3.0-alpha.2"
+dependencies = [
+ "glam 0.33.12",
+ "serde",
+]
+
+[[package]]
 name = "vane-mcp"
 version = "0.3.0-alpha.2"
 dependencies = [
@@ -14576,6 +14785,18 @@ dependencies = [
  "vane-traits",
  "vane-wasm-host",
  "wat",
+]
+
+[[package]]
+name = "vane-modeler"
+version = "0.3.0-alpha.2"
+dependencies = [
+ "fast-surface-nets",
+ "glam 0.33.12",
+ "ndshape",
+ "serde",
+ "thiserror 2.0.21",
+ "vane-physics",
 ]
 
 [[package]]
@@ -14629,12 +14850,31 @@ dependencies = [
 ]
 
 [[package]]
+name = "vane-node-script"
+version = "0.3.0-alpha.2"
+dependencies = [
+ "bevy_egui",
+ "egui-snarl",
+ "serde",
+ "vane-vanebit",
+]
+
+[[package]]
 name = "vane-npc-mind"
 version = "0.3.0-alpha.2"
 dependencies = [
  "serde",
  "serde_json",
  "thiserror 2.0.21",
+]
+
+[[package]]
+name = "vane-pcg"
+version = "0.3.0-alpha.2"
+dependencies = [
+ "blake3",
+ "glam 0.33.12",
+ "serde",
 ]
 
 [[package]]
@@ -14698,6 +14938,7 @@ name = "vane-render"
 version = "0.3.0-alpha.2"
 dependencies = [
  "bevy",
+ "bevy_solari",
  "blake3",
  "bytemuck",
  "glam 0.33.12",
@@ -14708,6 +14949,16 @@ dependencies = [
  "tracing",
  "vane-shader-guard",
  "wgpu",
+]
+
+[[package]]
+name = "vane-rig"
+version = "0.3.0-alpha.2"
+dependencies = [
+ "glam 0.33.12",
+ "serde",
+ "vane-anim",
+ "vane-physics",
 ]
 
 [[package]]
@@ -14729,6 +14980,15 @@ dependencies = [
  "wat",
  "ziyuan-sandbox-windows",
  "zstd 0.14.5",
+]
+
+[[package]]
+name = "vane-sequencer"
+version = "0.3.0-alpha.2"
+dependencies = [
+ "glam 0.33.12",
+ "serde",
+ "vane-anim",
 ]
 
 [[package]]
@@ -14859,24 +15119,36 @@ dependencies = [
  "thiserror 2.0.21",
  "tokio",
  "tracing",
+ "vane-2d-studio",
+ "vane-anim",
+ "vane-anim-studio",
  "vane-asset-guid",
  "vane-audio",
  "vane-branding",
  "vane-client-app",
+ "vane-coedit",
  "vane-data-asset",
+ "vane-fracture",
  "vane-gameplay-kit",
+ "vane-lookdev",
+ "vane-modeler",
  "vane-net",
+ "vane-node-script",
+ "vane-pcg",
  "vane-physics",
  "vane-planet",
  "vane-prefab",
  "vane-protocol",
  "vane-render",
+ "vane-rig",
+ "vane-sequencer",
  "vane-server-app",
  "vane-shader-guard",
  "vane-stream",
  "vane-terrain",
  "vane-traits",
  "vane-ui-theme",
+ "vane-upscale",
  "vane-vanebit",
  "vane-volumetrics",
  "vane-voxel-gi",
@@ -14917,6 +15189,14 @@ version = "0.3.0-alpha.2"
 dependencies = [
  "bevy_egui",
  "vane-branding",
+]
+
+[[package]]
+name = "vane-upscale"
+version = "0.3.0-alpha.2"
+dependencies = [
+ "dlss_wgpu",
+ "serde",
 ]
 
 [[package]]
@@ -15042,6 +15322,25 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f1bddf1187be692e79c5ffeab891132dfb0f236ed36a43c7ed39f1165ee20191"
 
 [[package]]
+name = "vello"
+version = "0.12.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "84afccdc4b167bcaceb71833070c7429d6903773bab2d05735506efdff77152d"
+dependencies = [
+ "bytemuck",
+ "futures-intrusive",
+ "log",
+ "peniko",
+ "png",
+ "skrifa 0.50.0",
+ "static_assertions",
+ "thiserror 2.0.21",
+ "vello_encoding",
+ "vello_shaders",
+ "wgpu",
+]
+
+[[package]]
 name = "vello_common"
 version = "0.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -15066,6 +15365,33 @@ dependencies = [
  "glifo",
  "hashbrown 0.17.2",
  "vello_common",
+]
+
+[[package]]
+name = "vello_encoding"
+version = "0.12.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ab70f080aabe06f8cba8283491fff132e0d1c5aede9f2d7e8b2d40c9c4a5f6fb"
+dependencies = [
+ "bytemuck",
+ "guillotiere",
+ "hashbrown 0.17.2",
+ "peniko",
+ "skrifa 0.50.0",
+ "smallvec",
+]
+
+[[package]]
+name = "vello_shaders"
+version = "0.12.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8fdaff6a2d0c6649be17a2a454ad38323f5e733c7c9a8ec43f857232d5cd6df8"
+dependencies = [
+ "bytemuck",
+ "log",
+ "naga",
+ "thiserror 2.0.21",
+ "vello_encoding",
 ]
 
 [[package]]
@@ -15123,6 +15449,20 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a26840011ddd3172ced523e372fc18d141e68f3b72a17312e51c5fb80b13fe78"
 dependencies = [
  "rayon",
+]
+
+[[package]]
+name = "voronoid"
+version = "0.0.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4a9639c8c1e4c3c0fb125a1a6484dc9cd9b8a41d515a919b190fb98806880c85"
+dependencies = [
+ "getrandom 0.2.17",
+ "js-sys",
+ "rand 0.8.8",
+ "rayon",
+ "wasm-bindgen",
+ "wasm-bindgen-rayon",
 ]
 
 [[package]]
@@ -15237,6 +15577,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "wasm-bindgen-rayon"
+version = "1.3.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9a16c60a56c81e4dc3b9c43d76ba5633e1c0278211d59a9cb07d61b6cd1c6583"
+dependencies = [
+ "crossbeam-channel",
+ "js-sys",
+ "rayon",
+ "wasm-bindgen",
+]
+
+[[package]]
 name = "wasm-bindgen-shared"
 version = "0.2.130"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -15287,6 +15639,17 @@ dependencies = [
  "js-sys",
  "wasm-bindgen",
  "wasm-bindgen-futures",
+ "web-sys",
+]
+
+[[package]]
+name = "wasm_sync"
+version = "0.1.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "cff360cade7fec41ff0e9d2cda57fe58258c5f16def0e21302394659e6bbb0ea"
+dependencies = [
+ "js-sys",
+ "wasm-bindgen",
  "web-sys",
 ]
 

@@ -19,6 +19,7 @@
 
 pub mod cache_store;
 pub mod codecs;
+pub mod ddc;
 pub mod fastcdc_delta;
 pub mod http3_provider;
 pub mod iroh_provider;
@@ -38,6 +39,7 @@ pub use codecs::{
     lz4_decompress_chunk, train_zstd_dictionary, transcode_ktx2_mip, zstd_compress,
     zstd_decompress, zstd_decompress_bounded,
 };
+pub use ddc::{DdcEntry, DeltaPublishReceipt, DerivedDataCache};
 pub use fastcdc_delta::{
     DEFAULT_AVG_CHUNK_BYTES, DEFAULT_MAX_CHUNK_BYTES, DEFAULT_MIN_CHUNK_BYTES, DeltaTransferPlan,
     FastCdcChunkRef, FastCdcError, FastCdcRecipe, chunk_blob, compute_delta_plan, reassemble_blob,

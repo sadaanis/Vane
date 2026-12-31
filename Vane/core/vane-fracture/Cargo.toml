@@ -1,0 +1,19 @@
+[package]
+name = "vane-fracture"
+description = "Editor-only 1-click Voronoi and planar physical destruction builder generating oxijolt breakable clusters."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+publish = false
+
+[dependencies]
+glam.workspace = true
+serde.workspace = true
+vane-physics.workspace = true
+voronoid.workspace = true
+
+[lints]
+workspace = true

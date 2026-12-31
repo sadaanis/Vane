@@ -1,0 +1,18 @@
+[package]
+name = "vane-anim-studio"
+description = "Editor-only Control Rig IK posing, dope sheet/Bezier curves, physics-to-keyframe baking, and live motion-path capture for Vane VANTAGE."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+publish = false
+
+[dependencies]
+glam.workspace = true
+serde.workspace = true
+vane-anim.workspace = true
+
+[lints]
+workspace = true

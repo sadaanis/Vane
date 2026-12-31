@@ -1,0 +1,21 @@
+[package]
+name = "vane-modeler"
+description = "Editor-only pure-Rust BSP CSG Booleans, half-edge poly editing, SDF smooth-sculpting (fast-surface-nets), decal descriptors, and draped spline brushes."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+publish = false
+
+[dependencies]
+fast-surface-nets.workspace = true
+glam.workspace = true
+ndshape.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+vane-physics.workspace = true
+
+[lints]
+workspace = true

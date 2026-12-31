@@ -1,0 +1,18 @@
+[package]
+name = "vane-pcg"
+description = "Editor-only deterministic spline/biome Procedural Content Generation (PCG) scatter graph preserving manual tweaks."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+publish = false
+
+[dependencies]
+blake3.workspace = true
+glam.workspace = true
+serde.workspace = true
+
+[lints]
+workspace = true

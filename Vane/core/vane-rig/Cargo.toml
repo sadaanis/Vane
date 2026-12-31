@@ -1,0 +1,19 @@
+[package]
+name = "vane-rig"
+description = "Editor-only auto-rigging, VRM retarget mapping, visual oxijolt vehicle/mech joint builder, and codeless drivers for Vane VANTAGE."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+publish = false
+
+[dependencies]
+glam.workspace = true
+serde.workspace = true
+vane-anim.workspace = true
+vane-physics.workspace = true
+
+[lints]
+workspace = true

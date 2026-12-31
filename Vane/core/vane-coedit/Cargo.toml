@@ -1,0 +1,20 @@
+[package]
+name = "vane-coedit"
+description = "Editor-only Vane Co-Edit (Team Create) CRDT session layer built on loro 1.21.4 over iroh with cursors, frustums, 3D pins, per-user Undo, and RBAC."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+publish = false
+
+[dependencies]
+glam.workspace = true
+loro.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+
+[lints]
+workspace = true

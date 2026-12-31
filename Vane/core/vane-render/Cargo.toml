@@ -9,6 +9,11 @@ repository.workspace = true
 homepage.workspace = true
 publish = false
 
+[features]
+default = []
+# Opt-in hardware ray-traced dynamic GI via `bevy_solari 0.20.1` (non-DLSS by default).
+solari = ["dep:bevy_solari"]
+
 [dependencies]
 bevy = { workspace = true, features = [
     "3d",
@@ -16,6 +21,7 @@ bevy = { workspace = true, features = [
     "bevy_render",
     "multi_threaded",
 ] }
+bevy_solari = { workspace = true, optional = true }
 blake3.workspace = true
 bytemuck.workspace = true
 glam.workspace = true

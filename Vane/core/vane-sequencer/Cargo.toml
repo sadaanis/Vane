@@ -1,0 +1,18 @@
+[package]
+name = "vane-sequencer"
+description = "Editor-only multi-actor cutscene sequencer and offline deterministic 4K 60 FPS HDR Movie Render Queue."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+publish = false
+
+[dependencies]
+glam.workspace = true
+serde.workspace = true
+vane-anim.workspace = true
+
+[lints]
+workspace = true

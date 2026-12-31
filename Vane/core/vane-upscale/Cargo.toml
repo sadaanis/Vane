@@ -1,0 +1,22 @@
+[package]
+name = "vane-upscale"
+description = "Shared unified upscaling, denoising, frame generation, and low-latency pacing layer (Native TAAU/TSR, FSR 4, XeSS, opt-in DLSS 4/4.5)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+publish = false
+
+[features]
+default = []
+# Opt-in DLSS 4/4.5 + Ray Reconstruction backend powered by `dlss_wgpu 6.0.1` (`wgpu 30`).
+dlss = ["dep:dlss_wgpu"]
+
+[dependencies]
+dlss_wgpu = { workspace = true, optional = true }
+serde.workspace = true
+
+[lints]
+workspace = true
