@@ -9,6 +9,7 @@ members = [
     "Vane/core/vane-branding",
     "Vane/core/vane-causal-debug",
     "Vane/core/vane-client-api",
+    "Vane/core/vane-client-hub",
     "Vane/core/vane-coedit",
     "Vane/core/vane-data-asset",
     "Vane/core/vane-deploy",
@@ -95,6 +96,7 @@ vane-asset-guid = { path = "Vane/core/vane-asset-guid" }
 vane-branding = { path = "Vane/core/vane-branding" }
 vane-causal-debug = { path = "Vane/core/vane-causal-debug" }
 vane-client-api = { path = "Vane/core/vane-client-api" }
+vane-client-hub = { path = "Vane/core/vane-client-hub" }
 vane-coedit = { path = "Vane/core/vane-coedit" }
 vane-data-asset = { path = "Vane/core/vane-data-asset" }
 vane-deploy = { path = "Vane/core/vane-deploy" }

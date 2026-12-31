@@ -50,6 +50,47 @@ fn main() -> anyhow::Result<()> {
         return Ok(());
     }
 
+    let launch_direct_runtime = args.iter().any(|a| {
+        matches!(
+            a.as_str(),
+            "--voidbreaker"
+                | "--headless"
+                | "--legacy-menu"
+                | "--qa-capture-dir"
+                | "--smoke-frames"
+        ) || a.starts_with(vane_client_app::VANE_URI_SCHEME)
+    });
+
+    if !launch_direct_runtime {
+        let mut hub_cfg = vane_client_hub::HubConfig::default();
+        if let Some(pair) = args.windows(2).find(|w| w[0] == "--hub-tab") {
+            hub_cfg.initial_tab = match pair[1].as_str() {
+                "library" => vane_client_hub::HubNavTab::Library,
+                "servers" => vane_client_hub::HubNavTab::Servers,
+                "social" => vane_client_hub::HubNavTab::Social,
+                "storage" => vane_client_hub::HubNavTab::Storage,
+                "settings" => vane_client_hub::HubNavTab::Settings,
+                _ => vane_client_hub::HubNavTab::Home,
+            };
+        }
+        if let Some(pair) = args.windows(2).find(|w| w[0] == "--hub-world") {
+            hub_cfg.open_world_id = Some(pair[1].clone());
+        }
+        if args.iter().any(|a| a == "--hub-signin") {
+            hub_cfg.open_sign_in = true;
+        }
+        if let Some(pair) = args.windows(2).find(|w| w[0] == "--hub-glass") {
+            hub_cfg.force_glass_mode = Some(match pair[1].as_str() {
+                "frosted" => vane_client_hub::GlassSurfaceMode::Frosted,
+                "solid" => vane_client_hub::GlassSurfaceMode::CrispSolid,
+                _ => vane_client_hub::GlassSurfaceMode::LiquidGlass,
+            });
+        }
+        vane_client_hub::run_client_hub(hub_cfg)
+            .map_err(|err| anyhow::anyhow!("vane-client-hub failed: {err}"))?;
+        return Ok(());
+    }
+
     let cfg = vane_client_app::parse_client_cli_args(&args);
     vane_client_app::run_vane_client(cfg)?;
 

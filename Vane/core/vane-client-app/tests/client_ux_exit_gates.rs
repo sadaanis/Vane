@@ -24,6 +24,7 @@ fn exit_gate_9_2_cold_boot_to_interactive_main_menu_under_800ms() {
         VaneClientUiPlugin {
             headless: true,
             startup_deep_link: None,
+            open_overlay: false,
         },
     ));
     app.finish();
@@ -52,6 +53,7 @@ fn exit_gate_9_3_guest_ui_z_order_clamped_and_escape_hijack_blocked() {
         VaneClientUiPlugin {
             headless: true,
             startup_deep_link: None,
+            open_overlay: false,
         },
     ));
     app.init_resource::<ButtonInput<KeyCode>>();
@@ -151,6 +153,7 @@ fn deep_link_cli_and_device_lost_quarantine_transition() {
         VaneClientUiPlugin {
             headless: true,
             startup_deep_link: cfg.startup_deep_link,
+            open_overlay: false,
         },
     ));
     app.finish();

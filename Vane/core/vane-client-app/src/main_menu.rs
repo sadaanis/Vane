@@ -13,12 +13,16 @@ use std::time::Instant;
 
 use bevy::prelude::*;
 use bevy_egui::{EguiContexts, EguiPlugin, EguiPrimaryContextPass, egui};
+use vane_glass_wgpu::{
+    GlassRegionSpec, GlassSurfaceConfig, GlassSurfaceMode, VaneGlassRenderPlugin,
+    VaneGlassRenderSystems, VaneGlassSurfaceQueue,
+};
 use vane_shader_guard::{DeviceLostEvent, DeviceLostTrap};
 use vane_ui_theme::fonts::{heading, mono_metric, muted, title};
 use vane_ui_theme::{
     COLOR_ACCENT_PRIMARY, COLOR_BG_ELEVATED, COLOR_BG_SURFACE, COLOR_STATUS_ERR, COLOR_STATUS_OK,
-    HAIRLINE_STROKE, apply_vane_theme, keycap_hint, panel_card, primary_button, secondary_button,
-    status_badge,
+    HAIRLINE_STROKE, apply_vane_theme_with_mode, glass_panel_frame, keycap_hint, panel_card,
+    primary_button, secondary_button, status_badge,
 };
 
 use crate::cache_manager::{CacheManagerState, render_cache_manager};
@@ -29,6 +33,7 @@ use crate::escape_drawer::{
     intercept_host_escape_input, render_escape_drawer, spawn_host_overlay_camera,
 };
 use crate::join_overlay::{JoinOverlayState, JoinStage, render_join_overlay};
+use crate::overlay::ClientOverlayState;
 use crate::quarantine_modal::{QuarantineModalState, render_quarantine_modal};
 use crate::revocations::RevocationEnforcer;
 use crate::server_browser::{ServerBrowserEntry, default_server_entries, render_server_browser};
@@ -184,6 +189,8 @@ pub struct VaneClientUiPlugin {
     pub headless: bool,
     /// Optional startup `vane://` deep link passed via CLI args.
     pub startup_deep_link: Option<VaneDeepLink>,
+    /// Start with the Liquid Glass `Shift+Tab` overlay visible.
+    pub open_overlay: bool,
 }
 
 impl Plugin for VaneClientUiPlugin {
@@ -206,6 +213,10 @@ impl Plugin for VaneClientUiPlugin {
         .init_resource::<GuestInputGate>()
         .init_resource::<GuestUiLayerRegistry>()
         .init_resource::<QuarantineModalState>()
+        .insert_resource(ClientOverlayState {
+            visible: self.open_overlay,
+            ..Default::default()
+        })
         .init_resource::<RevocationEnforcer>()
         .add_systems(Startup, spawn_host_overlay_camera)
         .add_systems(PreUpdate, intercept_host_escape_input)
@@ -220,12 +231,19 @@ impl Plugin for VaneClientUiPlugin {
         );
 
         if !self.headless {
-            app.add_plugins(EguiPlugin::default())
+            app.add_plugins((EguiPlugin::default(), VaneGlassRenderPlugin))
                 .insert_resource(bevy_egui::EguiGlobalSettings {
                     auto_create_primary_context: false,
                     ..default()
                 })
                 .add_systems(EguiPrimaryContextPass, render_client_ui_shell);
+
+            if let Some(render_app) = app.get_sub_app_mut(bevy::render::RenderApp) {
+                render_app.configure_sets(
+                    bevy::core_pipeline::Core3d,
+                    VaneGlassRenderSystems::Composite.before(bevy_egui::render::egui_pass),
+                );
+            }
         }
     }
 }
@@ -300,6 +318,13 @@ struct VoidbreakerUiResources<'w> {
     polish: Option<Res<'w, crate::voidbreaker_polish::VoidbreakerPolishState>>,
 }
 
+#[derive(bevy::ecs::system::SystemParam)]
+struct GlassUiResources<'w> {
+    cfg: Option<ResMut<'w, GlassSurfaceConfig>>,
+    queue: Option<ResMut<'w, VaneGlassSurfaceQueue>>,
+    overlay: Option<ResMut<'w, ClientOverlayState>>,
+}
+
 #[expect(
     clippy::too_many_lines,
     reason = "Unified top-bar, collapsible nav rail, main stage, and host overlay pass in one egui frame"
@@ -310,12 +335,30 @@ fn render_client_ui_shell(
     mut join_overlay: ResMut<JoinOverlayState>,
     mut escape_drawer: ResMut<EscapeDrawerState>,
     mut quarantine_modal: ResMut<QuarantineModalState>,
+    mut glass: GlassUiResources,
     mut vb: VoidbreakerUiResources,
 ) {
     let Ok(ctx) = contexts.ctx_mut() else {
         return;
     };
-    apply_vane_theme(ctx);
+    let active_mode = glass.cfg.as_deref().map_or(
+        GlassSurfaceMode::LiquidGlass,
+        GlassSurfaceConfig::effective_mode,
+    );
+    apply_vane_theme_with_mode(ctx, active_mode);
+    if let Some(q) = glass.queue.as_deref_mut() {
+        q.begin_frame(ctx.pixels_per_point());
+        if let Some(p) = ctx.pointer_hover_pos() {
+            q.pointer_pos_pts = Some([p.x, p.y]);
+        }
+    }
+
+    // Shift+Tab hijack-proof Liquid Glass Client Overlay shortcut
+    if ctx.input(|i| i.modifiers.shift && i.key_pressed(egui::Key::Tab))
+        && let Some(ov) = glass.overlay.as_deref_mut()
+    {
+        ov.toggle();
+    }
 
     // Ctrl+K instant search shortcut inside Main Menu.
     if ctx.input(|i| i.modifiers.command && i.key_pressed(egui::Key::K)) {
@@ -455,9 +498,12 @@ fn render_client_ui_shell(
         });
     }
 
+    let overlay_visible = glass.overlay.as_deref().is_some_and(|o| o.visible);
+
     // 4. Live Voidbreaker Cockpit HUD (during active match when no modal blocks it)
     if shell.mode == ClientShellMode::InMatch
         && !escape_drawer.open
+        && !overlay_visible
         && quarantine_modal.active_incident.is_none()
         && let (Some(arena_state), Some(sector_state), Some(universe_state)) = (
             vb.arena.as_deref_mut(),
@@ -485,6 +531,83 @@ fn render_client_ui_shell(
 
     // 5. Isolated Host Overlays (always strictly above creator UI layers)
     let _ = render_join_overlay(ctx, &mut join_overlay);
+    if let Some(ov) = glass.overlay.as_deref_mut()
+        && ov.visible
+        && !escape_drawer.open
+        && quarantine_modal.active_incident.is_none()
+    {
+        let resp = egui::Area::new(egui::Id::new("vane_liquid_glass_shift_tab_overlay"))
+            .anchor(egui::Align2::CENTER_CENTER, egui::vec2(0.0, 0.0))
+            .order(egui::Order::Foreground)
+            .show(ctx, |ui| {
+                glass_panel_frame(active_mode, 18)
+                    .fill(if active_mode == GlassSurfaceMode::CrispSolid {
+                        COLOR_BG_SURFACE
+                    } else {
+                        egui::Color32::from_rgba_unmultiplied(11, 15, 20, 198)
+                    })
+                    .show(ui, |ui| {
+                        ui.set_min_width(430.0);
+                        ui.horizontal(|ui| {
+                            ui.label(heading("Project Vane Overlay"));
+                            ui.with_layout(
+                                egui::Layout::right_to_left(egui::Align::Center),
+                                |ui| {
+                                    keycap_hint(ui, "Shift+Tab");
+                                },
+                            );
+                        });
+                        ui.label(muted("Live host controls refracting the active 3D scene"));
+                        ui.add_space(10.0);
+
+                        if let Some(cfg) = glass.cfg.as_deref_mut() {
+                            ui.horizontal(|ui| {
+                                ui.label("Surface:");
+                                for (m, label) in [
+                                    (GlassSurfaceMode::LiquidGlass, "Liquid Glass"),
+                                    (GlassSurfaceMode::Frosted, "Frosted"),
+                                    (GlassSurfaceMode::CrispSolid, "Crisp Solid"),
+                                ] {
+                                    if ui.selectable_label(cfg.mode == m, label).clicked() {
+                                        cfg.mode = m;
+                                        cfg.reduce_transparency_override = false;
+                                        let _ = cfg.save();
+                                    }
+                                }
+                            });
+                            ui.add_space(8.0);
+                        }
+
+                        ui.checkbox(&mut ov.streamer_mode, "Streamer Mode (mask IDs & invites)");
+                        ui.label(mono_metric(format!(
+                            "Clip Ring: {} s · Open latency: {} µs",
+                            ov.clip_ring_seconds, ov.last_open_us
+                        )));
+                        ui.add_space(10.0);
+                        ui.horizontal(|ui| {
+                            if primary_button(ui, "Resume").clicked() {
+                                ov.visible = false;
+                            }
+                            if secondary_button(ui, "Pause Menu").clicked() {
+                                ov.visible = false;
+                                escape_drawer.open = true;
+                            }
+                        });
+                    });
+            });
+        if let Some(q) = glass.queue.as_deref_mut() {
+            let r = resp.response.rect;
+            q.push(GlassRegionSpec {
+                id: 1,
+                rect_pts: [r.min.x, r.min.y, r.width(), r.height()],
+                corner_radius: 20.0,
+                z_layer: 10,
+                tint: None,
+                interactive: true,
+                container_group: None,
+            });
+        }
+    }
     render_escape_drawer(ctx, &mut escape_drawer);
     render_quarantine_modal(ctx, &mut quarantine_modal);
 }

@@ -1,0 +1,28 @@
+[package]
+name = "vane-client-hub"
+description = "Standalone native Apple Liquid Glass Client Hub built on rust-glass 0.5.1 (wgpu 30) with real Auth, live World Catalog, screenshot galleries, 7-category Settings, Social/E2EE DMs, and instant Glass/Frosted/Solid toggle."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+publish = false
+
+[dependencies]
+getrandom = "0.4"
+image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
+rust-glass.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+vane-client-api.workspace = true
+vane-glass-wgpu = { workspace = true, default-features = false }
+vane-protocol.workspace = true
+vane-social.workspace = true
+x25519-dalek.workspace = true
+
+[lints]
+workspace = true

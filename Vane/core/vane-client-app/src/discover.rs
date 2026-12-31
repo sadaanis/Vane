@@ -15,8 +15,8 @@ pub struct DiscoverExperience {
     pub creator: String,
     /// Genre tag (`"6-DoF Space Combat"`, `"Sandbox"`, `"Racing"`).
     pub category: String,
-    /// Active online player count.
-    pub active_players: u32,
+    /// Measured live online player count (`None` when offline or unverified).
+    pub active_players: Option<u32>,
     /// Short summary copy.
     pub summary: String,
     /// Deep-link join endpoint for quick launch.
@@ -25,30 +25,18 @@ pub struct DiscoverExperience {
     pub pinned: bool,
 }
 
-/// Default featured experience catalog displayed on cold boot.
+/// Default honest local catalog displayed before Control Plane refresh completes (zero fake counts).
 pub fn default_discover_catalog() -> Vec<DiscoverExperience> {
-    vec![
-        DiscoverExperience {
-            name: "Vane: Voidbreaker".to_owned(),
-            creator: "Project Vane Official".to_owned(),
-            category: "6-DoF Space Combat".to_owned(),
-            active_players: 142,
-            summary: "Seamless zero-G orbital dogfights to procedural canyon runs — 60 Hz deterministic oxijolt physics, destructible ship sub-parts, and Steam Audio HRTF."
-                .to_owned(),
-            join_endpoint_id: "voidbreaker-eu-west-01".to_owned(),
-            pinned: true,
-        },
-        DiscoverExperience {
-            name: "Orbital Foundry Benchmark".to_owned(),
-            creator: "Project Vane Official".to_owned(),
-            category: "Tech Showcase".to_owned(),
-            active_players: 28,
-            summary: "500 MB lossless KTX2/meshopt streaming arena demonstrating sub-2s cold join and 2 km floating-origin precision."
-                .to_owned(),
-            join_endpoint_id: "foundry-bench-01".to_owned(),
-            pinned: false,
-        },
-    ]
+    vec![DiscoverExperience {
+        name: "Vane: Voidbreaker".to_owned(),
+        creator: "Project Vane Official".to_owned(),
+        category: "6-DoF Space Combat".to_owned(),
+        active_players: None,
+        summary: "Seamless zero-G orbital dogfights to procedural canyon runs — 60 Hz deterministic oxijolt physics, destructible ship sub-parts, and Steam Audio HRTF."
+            .to_owned(),
+        join_endpoint_id: "voidbreaker-local".to_owned(),
+        pinned: true,
+    }]
 }
 
 /// Renders the Discover tab and returns `Some(endpoint_id)` if the user clicks Play.
@@ -86,7 +74,10 @@ pub fn render_discover_view(
                     if primary_button(ui, "Play").clicked() {
                         launch_target = Some(exp.join_endpoint_id.clone());
                     }
-                    ui.label(mono_metric(format!("{} online", exp.active_players)));
+                    let badge = exp
+                        .active_players
+                        .map_or_else(|| "Solo Ready".to_owned(), |n| format!("{n} online"));
+                    ui.label(mono_metric(badge));
                 });
             });
             ui.add_space(4.0);

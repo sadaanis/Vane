@@ -50,6 +50,8 @@ pub struct VaneClientConfig {
     pub fullscreen: bool,
     /// Optional directory where automated visual-QA screenshots are captured and saved.
     pub qa_capture_dir: Option<String>,
+    /// Start with the Liquid Glass `Shift+Tab` overlay open.
+    pub open_overlay: bool,
 }
 
 impl Default for VaneClientConfig {
@@ -63,6 +65,7 @@ impl Default for VaneClientConfig {
             launch_voidbreaker: false,
             fullscreen: false,
             qa_capture_dir: None,
+            open_overlay: false,
         }
     }
 }
@@ -80,6 +83,9 @@ pub fn parse_client_cli_args(args: &[String]) -> VaneClientConfig {
     }
     if args.iter().any(|a| a == "--fullscreen") {
         cfg.fullscreen = true;
+    }
+    if args.iter().any(|a| a == "--overlay-open") {
+        cfg.open_overlay = true;
     }
     if let Some(pair) = args.windows(2).find(|w| w[0] == "--qa-capture-dir") {
         cfg.qa_capture_dir = Some(pair[1].clone());
@@ -245,6 +251,7 @@ pub fn run_vane_client(config: VaneClientConfig) -> anyhow::Result<()> {
             crate::main_menu::VaneClientUiPlugin {
                 headless: config.headless,
                 startup_deep_link: config.startup_deep_link.clone(),
+                open_overlay: config.open_overlay,
             },
             crate::voidbreaker_sector::VanePlanetSectorPlugin,
             vane_volumetrics::VaneVolumetricsPlugin,

@@ -28,6 +28,7 @@ fn spoofed_guest_global_z_index_clamped_below_host_overlay() {
         VaneClientUiPlugin {
             headless: true,
             startup_deep_link: None,
+            open_overlay: false,
         },
     ));
 

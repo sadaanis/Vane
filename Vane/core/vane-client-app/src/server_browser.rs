@@ -45,49 +45,15 @@ pub struct ServerBrowserEntry {
     pub transport: ServerTransportPath,
     /// Streaming asset source class.
     pub stream_source: StreamSourceBadge,
-    /// Measured round-trip latency in milliseconds.
-    pub ping_ms: u32,
+    /// Measured round-trip latency in milliseconds (`None` when unmeasured).
+    pub ping_ms: Option<u32>,
     /// Target `iroh` `EndpointId`.
     pub endpoint_id: String,
 }
 
-/// Default initial server list seeded before live directory refresh completes.
+/// Default empty server list before live Ed25519 directory refresh completes (zero fake servers).
 pub fn default_server_entries() -> Vec<ServerBrowserEntry> {
-    vec![
-        ServerBrowserEntry {
-            online: true,
-            name: "Voidbreaker — Official Orbit Skirmish #1".to_owned(),
-            players: 18,
-            max_players: 32,
-            region: "EU-West".to_owned(),
-            transport: ServerTransportPath::DirectQuic,
-            stream_source: StreamSourceBadge::R2,
-            ping_ms: 28,
-            endpoint_id: "voidbreaker-eu-west-01".to_owned(),
-        },
-        ServerBrowserEntry {
-            online: true,
-            name: "Community Canyon Racers (Swarm Enabled)".to_owned(),
-            players: 11,
-            max_players: 16,
-            region: "US-East".to_owned(),
-            transport: ServerTransportPath::DirectQuic,
-            stream_source: StreamSourceBadge::Swarm,
-            ping_ms: 84,
-            endpoint_id: "canyon-racers-us-02".to_owned(),
-        },
-        ServerBrowserEntry {
-            online: true,
-            name: "Self-Hosted Hangar (Symmetric NAT Relay)".to_owned(),
-            players: 4,
-            max_players: 12,
-            region: "AP-South".to_owned(),
-            transport: ServerTransportPath::Relay,
-            stream_source: StreamSourceBadge::Host,
-            ping_ms: 148,
-            endpoint_id: "self-hosted-ap-03".to_owned(),
-        },
-    ]
+    Vec::new()
 }
 
 /// Renders the tabular Server Browser and returns `Some(endpoint_id)` if Join is clicked.
@@ -158,7 +124,11 @@ pub fn render_server_browser(
                     }
 
                     ui.horizontal(|ui| {
-                        ping_badge(ui, entry.ping_ms);
+                        if let Some(ms) = entry.ping_ms {
+                            ping_badge(ui, ms);
+                        } else {
+                            ui.label(mono_metric("—"));
+                        }
                         if primary_button(ui, "Join").clicked() {
                             join_target = Some(entry.endpoint_id.clone());
                         }
@@ -166,6 +136,12 @@ pub fn render_server_browser(
                     ui.end_row();
                 }
             });
+        if servers.is_empty() {
+            ui.add_space(10.0);
+            ui.label(muted(
+                "0 live servers online right now — connect via vane://join/<EndpointId> or launch solo.",
+            ));
+        }
     });
 
     join_target
