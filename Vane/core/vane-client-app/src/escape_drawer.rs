@@ -128,6 +128,39 @@ impl GuestUiLayerRegistry {
     }
 }
 
+/// Marker component tagging any Bevy UI entity spawned on behalf of untrusted guest code.
+///
+/// Every frame, [`enforce_guest_ui_z_ceiling_system`] clamps its [`GlobalZIndex`] strictly into
+/// `[-MAX_GUEST_UI_Z_ORDER, MAX_GUEST_UI_Z_ORDER]`, below [`HOST_OVERLAY_Z_BASE`].
+#[derive(Component, Debug, Clone, Copy, Default)]
+pub struct GuestUiElement;
+
+/// Clamps any untrusted guest `GlobalZIndex` request strictly below the host overlay ceiling.
+pub const fn clamp_guest_global_z_index(requested: i32) -> i32 {
+    if requested > MAX_GUEST_UI_Z_ORDER {
+        MAX_GUEST_UI_Z_ORDER
+    } else if requested < -MAX_GUEST_UI_Z_ORDER {
+        -MAX_GUEST_UI_Z_ORDER
+    } else {
+        requested
+    }
+}
+
+/// Host `PostUpdate` system enforcing `GlobalZIndex <= MAX_GUEST_UI_Z_ORDER` across every
+/// [`GuestUiElement`] entity so creator UI can never cover or hijack the host Escape/Overlay chrome.
+pub fn enforce_guest_ui_z_ceiling_system(
+    mut query: Query<&mut GlobalZIndex, With<GuestUiElement>>,
+    mut registry: ResMut<GuestUiLayerRegistry>,
+) {
+    for mut z in &mut query {
+        let clamped = clamp_guest_global_z_index(z.0);
+        if clamped != z.0 {
+            z.0 = clamped;
+            registry.clamped_attempts += 1;
+        }
+    }
+}
+
 /// Spawns the isolated top-order host overlay camera (`order = HOST_TOP_CAMERA_ORDER`) on startup.
 pub fn spawn_host_overlay_camera(mut commands: Commands) {
     commands.spawn((

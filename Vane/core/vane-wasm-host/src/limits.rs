@@ -17,6 +17,9 @@ pub const DEFAULT_MAX_MEMORIES: usize = 4;
 /// Default maximum tables per guest store (`8`).
 pub const DEFAULT_MAX_TABLES: usize = 8;
 
+/// Default maximum WebAssembly guest call stack size (`512 KiB`).
+pub const DEFAULT_MAX_WASM_STACK_BYTES: usize = 512 * 1024;
+
 /// Hard per-entity rollback byte ceiling (`16 KiB`).
 pub const HARD_MAX_ROLLBACK_BYTES: usize = 16 * 1024;
 
@@ -33,6 +36,8 @@ pub struct VaneResourceQuotas {
     pub max_memories: usize,
     /// Maximum tables (`8`).
     pub max_tables: usize,
+    /// Maximum WebAssembly guest call stack size (`<= 512 KiB`).
+    pub max_wasm_stack_bytes: usize,
     /// Maximum rollback payload per predicted entity (`<= 16 KiB`; `256 B` for Voidbreaker).
     pub max_rollback_bytes_per_entity: usize,
 }
@@ -45,6 +50,7 @@ impl Default for VaneResourceQuotas {
             max_instances: DEFAULT_MAX_INSTANCES,
             max_memories: DEFAULT_MAX_MEMORIES,
             max_tables: DEFAULT_MAX_TABLES,
+            max_wasm_stack_bytes: DEFAULT_MAX_WASM_STACK_BYTES,
             max_rollback_bytes_per_entity: HARD_MAX_ROLLBACK_BYTES,
         }
     }
@@ -66,6 +72,15 @@ impl VaneResourceQuotas {
             .memories(mems)
             .tables(tables)
             .build()
+    }
+
+    /// Returns the effective WebAssembly stack ceiling, clamped strictly to `<= 512 KiB`.
+    pub const fn effective_wasm_stack_bytes(self) -> usize {
+        if self.max_wasm_stack_bytes > DEFAULT_MAX_WASM_STACK_BYTES {
+            DEFAULT_MAX_WASM_STACK_BYTES
+        } else {
+            self.max_wasm_stack_bytes
+        }
     }
 
     /// Returns the effective rollback byte cap, clamped strictly to `<= 16 KiB`.

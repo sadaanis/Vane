@@ -14,6 +14,7 @@ use crate::ShaderGuardError;
 use crate::loop_bounds::{
     FunctionLoopReport, MAX_LOOP_ITERATIONS, MAX_LOOP_NESTING_DEPTH, analyze_function_loops,
 };
+use crate::oob_check::check_static_bounds_and_cost;
 use crate::sample_counter::{MAX_FRAGMENT_IMAGE_SAMPLES, enforce_fragment_sample_budget};
 
 /// Maximum permitted full-screen post-processing passes per creator world.
@@ -72,6 +73,8 @@ pub struct ShaderValidationReport {
     pub max_loop_iterations: u32,
     /// Worst-case static/unrolled `ImageSample` count across fragment entry points (`<= 16`).
     pub max_fragment_samples: u32,
+    /// Loop-weighted static IR instruction cost (`<= MAX_WEIGHTED_IR_OPS`).
+    pub weighted_ir_ops: u32,
     /// Number of entry points validated.
     pub entry_point_count: usize,
 }
@@ -154,7 +157,7 @@ pub fn validate_untrusted_shader(
         .map_err(|err| ShaderGuardError::ParseFailed(err.emit_to_string(&wgsl_source)))?;
 
     let mut validator = Validator::new(ValidationFlags::all(), Capabilities::all());
-    validator
+    let module_info = validator
         .validate(&module)
         .map_err(|err| ShaderGuardError::NagaValidationFailed(format!("{err:?}")))?;
 
@@ -185,11 +188,15 @@ pub fn validate_untrusted_shader(
         enforce_fragment_sample_budget(&module, &entry_reports, &helper_reports)?;
     debug_assert!(max_fragment_samples <= MAX_FRAGMENT_IMAGE_SAMPLES);
 
+    let weighted_ir_ops =
+        check_static_bounds_and_cost(&module, &module_info, &helper_reports, &entry_reports)?;
+
     Ok(ShaderValidationReport {
         shader_hash,
         max_loop_nesting,
         max_loop_iterations,
         max_fragment_samples,
+        weighted_ir_ops,
         entry_point_count: module.entry_points.len(),
     })
 }

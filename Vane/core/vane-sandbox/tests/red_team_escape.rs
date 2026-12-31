@@ -214,6 +214,8 @@ fn red_team_escape_suite_blocked_by_os_worker_jail() {
         EscapeProbeKind::OpenTcpSocket,
         EscapeProbeKind::SpawnShell,
         EscapeProbeKind::WriteTempFile,
+        EscapeProbeKind::SigioTerminalEscape,
+        EscapeProbeKind::ForkBomb,
     ];
     #[cfg(target_os = "linux")]
     probes.push(EscapeProbeKind::ReadHostFile("/etc/passwd".to_owned()));

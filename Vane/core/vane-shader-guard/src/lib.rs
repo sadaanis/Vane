@@ -6,6 +6,7 @@
 
 pub mod ir_analyzer;
 pub mod loop_bounds;
+pub mod oob_check;
 pub mod quarantine;
 pub mod sample_counter;
 
@@ -20,6 +21,7 @@ pub use ir_analyzer::{
 pub use loop_bounds::{
     FunctionLoopReport, MAX_LOOP_ITERATIONS, MAX_LOOP_NESTING_DEPTH, analyze_function_loops,
 };
+pub use oob_check::{MAX_WEIGHTED_IR_OPS, check_static_bounds_and_cost};
 pub use quarantine::{
     DeviceLostEvent, DeviceLostTrap, QuarantineIncident, QuarantineRecord, ShaderQuarantineStore,
 };
@@ -76,6 +78,26 @@ pub enum ShaderGuardError {
         samples: u32,
         /// Hard ceiling (`16`).
         max_samples: u32,
+    },
+    /// Static constant index into array, vector, or matrix exceeded its declared length.
+    #[error("static out-of-bounds access in `{function}`: index {index} >= length {length}")]
+    OutOfBoundsStaticAccess {
+        /// Function or entry-point name.
+        function: String,
+        /// Constant index observed (`u32::MAX` denotes a negative signed index).
+        index: u32,
+        /// Declared element count.
+        length: u32,
+    },
+    /// Loop-weighted IR operation count exceeded `MAX_WEIGHTED_IR_OPS`.
+    #[error("shader IR instruction cost {ops} in `{function}` exceeds max {max_ops}")]
+    InstructionBudgetExceeded {
+        /// Function or entry-point name.
+        function: String,
+        /// Computed loop-weighted IR operations.
+        ops: u32,
+        /// Hard ceiling.
+        max_ops: u32,
     },
     /// Recursive helper function call cycle detected.
     #[error("recursive function call detected in `{function}`")]

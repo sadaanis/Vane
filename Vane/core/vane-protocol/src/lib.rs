@@ -8,6 +8,7 @@ pub mod cmd_buffer;
 pub mod handshake;
 pub mod ipc;
 pub mod manifest;
+pub mod revocations;
 pub mod save_schema;
 
 pub use biscuit::{
@@ -26,6 +27,9 @@ pub use ipc::{IPC_HEADER_LEN, IpcError, IpcFrame, IpcMessageType, MAX_IPC_FRAME_
 pub use manifest::{
     ManifestBudgets, ManifestError, ManifestPhysics, ModuleArtifact, SpatialCellDesc,
     SpatialGridDesc, StreamingPriority, WorldManifest, WorldModules,
+};
+pub use revocations::{
+    RevocationEntry, RevocationFeedPayload, RevocationReason, SignedRevocationFeed,
 };
 pub use save_schema::{
     DEFAULT_WORLD_QUOTA_BYTES, MAX_SAVE_KEY_BYTES, MAX_SAVE_VALUE_BYTES, SaveKeyError,

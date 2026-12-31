@@ -25,11 +25,12 @@ use crate::cache_manager::{CacheManagerState, render_cache_manager};
 use crate::deep_link::VaneDeepLink;
 use crate::discover::{DiscoverExperience, default_discover_catalog, render_discover_view};
 use crate::escape_drawer::{
-    EscapeDrawerState, GuestInputGate, GuestUiLayerRegistry, intercept_host_escape_input,
-    render_escape_drawer, spawn_host_overlay_camera,
+    EscapeDrawerState, GuestInputGate, GuestUiLayerRegistry, enforce_guest_ui_z_ceiling_system,
+    intercept_host_escape_input, render_escape_drawer, spawn_host_overlay_camera,
 };
 use crate::join_overlay::{JoinOverlayState, JoinStage, render_join_overlay};
 use crate::quarantine_modal::{QuarantineModalState, render_quarantine_modal};
+use crate::revocations::RevocationEnforcer;
 use crate::server_browser::{ServerBrowserEntry, default_server_entries, render_server_browser};
 use crate::settings::{ClientSettingsState, render_settings_view};
 use crate::voidbreaker_hud::{VoidbreakerHudRefs, render_voidbreaker_hud};
@@ -199,8 +200,10 @@ impl Plugin for VaneClientUiPlugin {
             .init_resource::<GuestInputGate>()
             .init_resource::<GuestUiLayerRegistry>()
             .init_resource::<QuarantineModalState>()
+            .init_resource::<RevocationEnforcer>()
             .add_systems(Startup, spawn_host_overlay_camera)
             .add_systems(PreUpdate, intercept_host_escape_input)
+            .add_systems(PostUpdate, enforce_guest_ui_z_ceiling_system)
             .add_systems(
                 Update,
                 (

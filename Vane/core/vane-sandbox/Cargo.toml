@@ -16,12 +16,14 @@ red-team-probes = []
 
 [dependencies]
 ciborium.workspace = true
+lz4_flex.workspace = true
 serde.workspace = true
 thiserror.workspace = true
 tracing.workspace = true
 vane-protocol.workspace = true
 vane-traits.workspace = true
 vane-wasm-host.workspace = true
+zstd.workspace = true
 
 [target.'cfg(target_os = "linux")'.dependencies]
 landlock.workspace = true

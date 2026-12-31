@@ -22,8 +22,8 @@ pub use input::{
     extract_normalized_input,
 };
 pub use iroh_transport::{
-    IrohClientLink, IrohEndpointConfig, IrohEvent, IrohLightyearPlugin, IrohQuicTransport,
-    IrohServerEndpoint, VANE_GAME_ALPN,
+    IpPrivacyMode, IrohClientLink, IrohEndpointConfig, IrohEvent, IrohLightyearPlugin,
+    IrohQuicTransport, IrohServerEndpoint, VANE_GAME_ALPN, sanitize_peer_addr_for_privacy,
 };
 pub use replay_journal::{LockstepReplayJournal, ReplayHeader, TickInputDelta};
 pub use rollback::{AuthoritativeEntityState, RollbackTraceEntry, VaneRollbackCoordinator};

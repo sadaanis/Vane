@@ -69,9 +69,14 @@ impl LinuxWorkerHandle {
             .env_clear();
 
         // SAFETY: `pre_exec` runs in the forked child prior to `execve` and invokes only
-        // async-signal-safe syscalls (`prctl`, `fcntl`, `close`).
+        // async-signal-safe syscalls (`setsid`, `prctl`, `fcntl`, `close`).
         unsafe {
             cmd.pre_exec(move || {
+                // Create a new session with no controlling terminal to neutralize TIOCSTI/SIGIO
+                // terminal injection escape vectors.
+                if libc::setsid() == -1 {
+                    return Err(std::io::Error::last_os_error());
+                }
                 // Immediately kill Worker with SIGKILL if Supervisor exits or crashes.
                 if libc::prctl(libc::PR_SET_PDEATHSIG, libc::SIGKILL) != 0 {
                     return Err(std::io::Error::last_os_error());
@@ -222,6 +227,8 @@ pub fn run_linux_worker_from_args(args: &[String]) -> Result<(), SandboxError> {
 /// # Errors
 /// Returns [`SandboxError::Os`] if Landlock, rlimits, or seccomp installation fails.
 pub fn apply_linux_jail() -> Result<JailReport, SandboxError> {
+    // 16 GiB virtual address-space cap sized for Wasmtime guard-page reservations.
+    const WORKER_RLIMIT_AS_BYTES: libc::rlim_t = 16 * 1024 * 1024 * 1024;
     // 1. Ring 3: Landlock empty default-deny ruleset (FS + ResolveUnix + TCP + scoped UNIX/signals)
     // applied atomically across all threads (`all_threads(true)` ABI v8+) with `BestEffort` across
     // Linux 5.13 through 7.3+ (ABI v10).
@@ -247,6 +254,7 @@ pub fn apply_linux_jail() -> Result<JailReport, SandboxError> {
     apply_rlimit(libc::RLIMIT_CORE, 0)?;
     apply_rlimit(libc::RLIMIT_NPROC, 0)?;
     apply_rlimit(libc::RLIMIT_NOFILE, 16)?;
+    apply_rlimit(libc::RLIMIT_AS, WORKER_RLIMIT_AS_BYTES)?;
 
     // 3. Ring 4b: Pure-Rust seccomp-bpf allowlist applied atomically across all threads (`TSYNC`).
     let bpf = build_worker_seccomp_bpf()?;
@@ -259,7 +267,7 @@ pub fn apply_linux_jail() -> Result<JailReport, SandboxError> {
         syscall_or_job_jail_active: true,
         rlimits_active: true,
         detail: format!(
-            "Landlock {:?} + RLIMIT(NPROC=0,NOFILE=16,CORE=0) + Seccomp BPF TSYNC (KILL_PROCESS)",
+            "setsid + Landlock {:?} + RLIMIT(NPROC=0,NOFILE=16,CORE=0,AS=16G) + Seccomp BPF TSYNC (KILL_PROCESS)",
             status.ruleset
         ),
     })

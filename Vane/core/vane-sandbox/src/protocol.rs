@@ -134,6 +134,10 @@ pub enum EscapeProbeKind {
     SpawnShell,
     /// Attempt to write a file in `/tmp` or `C:\Windows\Temp`.
     WriteTempFile,
+    /// Attempt `TIOCSTI` / `F_SETOWN` terminal/SIGIO escape against fd 0.
+    SigioTerminalEscape,
+    /// Attempt to fork or spawn a child process bomb inside the Worker jail.
+    ForkBomb,
 }
 
 /// Result returned if the OS denied an escape attempt with an errno/Win32 error rather than `SIGSYS`.

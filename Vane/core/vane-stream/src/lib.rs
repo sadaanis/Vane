@@ -32,10 +32,11 @@ pub use cache_store::{
     MIN_RECOMMENDED_CACHE_BYTES, ShardedLruCacheStore,
 };
 pub use codecs::{
-    CodecError, DecodedMeshPayload, EncodedMeshPayload, GpuTranscodeTarget, TranscodedMipLevel,
-    decode_mesh_payload, encode_mesh_payload, encode_xubc7_ktx2, lz4_compress_chunk,
+    CodecError, DEFAULT_MAX_DECOMPRESSED_BYTES, DEFAULT_MAX_EXPANSION_RATIO, DecodedMeshPayload,
+    EncodedMeshPayload, GpuTranscodeTarget, TranscodedMipLevel, decode_mesh_payload,
+    encode_mesh_payload, encode_xubc7_ktx2, lz4_compress_chunk, lz4_decompress_bounded,
     lz4_decompress_chunk, train_zstd_dictionary, transcode_ktx2_mip, zstd_compress,
-    zstd_decompress,
+    zstd_decompress, zstd_decompress_bounded,
 };
 pub use fastcdc_delta::{
     DEFAULT_AVG_CHUNK_BYTES, DEFAULT_MAX_CHUNK_BYTES, DEFAULT_MIN_CHUNK_BYTES, DeltaTransferPlan,

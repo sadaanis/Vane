@@ -12,6 +12,13 @@ fn main() -> anyhow::Result<()> {
 
     #[cfg(target_os = "windows")]
     {
+        if args
+            .iter()
+            .any(|arg| arg == vane_sandbox::DECODE_WORKER_MODE_FLAG)
+        {
+            vane_sandbox::decode_worker::run_windows_decode_worker_from_args()?;
+            return Ok(());
+        }
         if args.iter().any(|arg| arg == vane_sandbox::WORKER_MODE_FLAG) {
             vane_sandbox::windows::run_windows_worker_from_args(&args)?;
             return Ok(());

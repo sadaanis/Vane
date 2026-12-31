@@ -1,6 +1,7 @@
 //! Deterministic Wasmtime 51.0+ Engine builder, Cranelift AOT `.cwasm` compilation, and
 //! validated AOT deserialization.
 
+use std::hash::{Hash, Hasher};
 use std::sync::Arc;
 
 use vane_traits::WasmHostError;
@@ -8,6 +9,7 @@ use wasmtime::component::Component;
 use wasmtime::{Config, Engine, OptLevel, Strategy};
 
 use crate::epoch::EpochTicker;
+use crate::limits::DEFAULT_MAX_WASM_STACK_BYTES;
 
 /// Compiler selection policy enforcing Cranelift AOT in production and gating fast dev tiers
 /// strictly to local Vane VANTAGE Studio hot-reload sessions.
@@ -48,6 +50,8 @@ impl VaneWasmEngine {
         config.cranelift_nan_canonicalization(true);
         // NON-NEGOTIABLE: Wall-clock epoch interruption preventing infinite-loop DoS.
         config.epoch_interruption(true);
+        // NON-NEGOTIABLE: Hard WebAssembly guest call stack ceiling preventing stack overflows.
+        config.max_wasm_stack(DEFAULT_MAX_WASM_STACK_BYTES);
 
         match tier {
             CompilerTier::ProductionCranelift => {
@@ -73,6 +77,33 @@ impl VaneWasmEngine {
     /// Returns the active [`CompilerTier`].
     pub const fn tier(&self) -> CompilerTier {
         self.tier
+    }
+
+    /// Returns a deterministic compatibility hash identifying this engine build, configuration,
+    /// compiler tier, and CPU/OS target for safe local AOT `.cwasm` caching.
+    pub fn precompile_compatibility_hash(&self) -> [u8; 32] {
+        struct Blake3Hasher(blake3::Hasher);
+        impl Hasher for Blake3Hasher {
+            fn write(&mut self, bytes: &[u8]) {
+                self.0.update(bytes);
+            }
+            fn finish(&self) -> u64 {
+                0
+            }
+        }
+
+        let mut h = Blake3Hasher(blake3::Hasher::new());
+        std::env::consts::ARCH.hash(&mut h);
+        std::env::consts::OS.hash(&mut h);
+        env!("CARGO_PKG_VERSION").hash(&mut h);
+        let tier_tag: u8 = match self.tier {
+            CompilerTier::ProductionCranelift => 1,
+            #[cfg(feature = "studio-dev-compiler")]
+            CompilerTier::StudioHotReload => 2,
+        };
+        tier_tag.hash(&mut h);
+        self.engine.precompile_compatibility_hash().hash(&mut h);
+        *h.0.finalize().as_bytes()
     }
 
     /// Returns a reference to the underlying Wasmtime [`Engine`].

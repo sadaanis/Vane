@@ -55,11 +55,43 @@ pub enum IrohEvent {
     },
 }
 
+/// Network privacy policy governing how `iroh` dials community game servers.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum IpPrivacyMode {
+    /// Default for unverified community servers: strip all direct IP socket addresses so
+    /// connections route strictly through `iroh-relay` and NEVER reveal the client's IP.
+    #[default]
+    RelayOnly,
+    /// Direct hole-punched/LAN UDP endpoints permitted (loopback tests, trusted friends, LAN).
+    DirectAllowed,
+}
+
+/// Strips direct IP socket addresses from `addr` whenever `mode == IpPrivacyMode::RelayOnly`,
+/// retaining only the cryptographic `EndpointId` and relay addresses.
+pub fn sanitize_peer_addr_for_privacy(addr: EndpointAddr, mode: IpPrivacyMode) -> EndpointAddr {
+    match mode {
+        IpPrivacyMode::DirectAllowed => addr,
+        IpPrivacyMode::RelayOnly => {
+            let filtered = addr
+                .addrs
+                .into_iter()
+                .filter(|ta| !matches!(ta, iroh::TransportAddr::Ip(_)))
+                .collect();
+            EndpointAddr {
+                id: addr.id,
+                addrs: filtered,
+            }
+        }
+    }
+}
+
 /// Configuration for binding an `iroh 1.6.0` QUIC endpoint.
 #[derive(Debug, Clone, Default)]
 pub struct IrohEndpointConfig {
     /// Whether to disable external relay/DNS discovery (ideal for deterministic loopback/LAN tests).
     pub loopback_only: bool,
+    /// IP privacy mode enforced on outbound connections (defaults to [`IpPrivacyMode::RelayOnly`]).
+    pub ip_privacy: IpPrivacyMode,
     /// Optional simulated network conditions (latency, jitter, packet loss) applied to Lightyear links.
     pub conditioner: Option<LinkConditionerConfig>,
 }
@@ -69,6 +101,7 @@ impl IrohEndpointConfig {
     pub const fn loopback() -> Self {
         Self {
             loopback_only: true,
+            ip_privacy: IpPrivacyMode::DirectAllowed,
             conditioner: None,
         }
     }
@@ -79,6 +112,13 @@ impl IrohEndpointConfig {
         self.conditioner = Some(conditioner);
         self
     }
+
+    /// Explicitly overrides [`IpPrivacyMode`] for this endpoint.
+    #[must_use]
+    pub const fn with_ip_privacy(mut self, mode: IpPrivacyMode) -> Self {
+        self.ip_privacy = mode;
+        self
+    }
 }
 
 /// Real `iroh 1.6.0` QUIC peer-to-peer / client-server transport implementing
@@ -86,6 +126,7 @@ impl IrohEndpointConfig {
 pub struct IrohQuicTransport {
     runtime: Option<Runtime>,
     endpoint: Endpoint,
+    ip_privacy: IpPrivacyMode,
     peers: Arc<RwLock<HashMap<PeerEndpointId, Connection>>>,
     events_rx: mpsc::UnboundedReceiver<IrohEvent>,
     events_tx: mpsc::UnboundedSender<IrohEvent>,
@@ -150,6 +191,7 @@ impl IrohQuicTransport {
         Ok(Self {
             runtime: Some(runtime),
             endpoint,
+            ip_privacy: config.ip_privacy,
             peers,
             events_rx,
             events_tx,
@@ -172,11 +214,12 @@ impl IrohQuicTransport {
                 "iroh transport runtime shut down".to_owned(),
             ));
         };
+        let sanitized_remote = sanitize_peer_addr_for_privacy(remote, self.ip_privacy);
         let ep = self.endpoint.clone();
         let conn = runtime.block_on(async move {
             tokio::time::timeout(
                 std::time::Duration::from_secs(15),
-                ep.connect(remote, VANE_GAME_ALPN),
+                ep.connect(sanitized_remote, VANE_GAME_ALPN),
             )
             .await
             .map_err(|_| NetError::Iroh("iroh connect timed out after 15s".to_owned()))?

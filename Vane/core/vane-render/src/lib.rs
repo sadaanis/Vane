@@ -5,6 +5,7 @@ pub mod color_grading;
 pub mod cube_lut;
 pub mod gi_ladder;
 pub mod hdr_swapchain;
+pub mod pso_cache;
 pub mod scopes_compute;
 
 use bevy::prelude::*;
@@ -18,6 +19,11 @@ pub use hdr_swapchain::{
     agx_tonemap_sdr, hdr_peak_shoulder, hlg_oetf, linear_rec709_to_rec2020,
     linear_rec2020_to_rec709, negotiate_hdr_swapchain, pq_eotf, pq_oetf,
     probe_default_adapter_name,
+};
+pub use pso_cache::{
+    PSO_MANIFEST_MAGIC, PSO_MANIFEST_VERSION, PsoBackgroundWarmupHandle, PsoCacheManager,
+    PsoManifest, PsoManifestEntry, PsoWarmupReport, checked_shader_runtime_checks,
+    create_checked_shader_module,
 };
 pub use scopes_compute::{
     AGX_HDR_WGSL, GpuScopesAnalyzer, SCOPES_COMPUTE_WGSL, ScopesReport, validate_render_shaders,
@@ -45,6 +51,7 @@ impl Plugin for VaneRenderPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<HdrPipelineState>()
             .init_resource::<VaneColorGradingConfig>()
-            .init_resource::<GiLadderConfig>();
+            .init_resource::<GiLadderConfig>()
+            .init_resource::<PsoCacheManager>();
     }
 }

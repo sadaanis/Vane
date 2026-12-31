@@ -13645,7 +13645,6 @@ dependencies = [
  "thiserror 2.0.21",
  "tracing",
  "vane-protocol",
- "vane-traits",
 ]
 
 [[package]]
@@ -13664,6 +13663,7 @@ dependencies = [
  "bevy_egui",
  "bevy_hanabi",
  "bevy_vrm1",
+ "ed25519-dalek",
  "glam 0.33.12",
  "iroh",
  "leafwing-input-manager",
@@ -13915,6 +13915,7 @@ name = "vane-render"
 version = "0.3.0-alpha.2"
 dependencies = [
  "bevy",
+ "blake3",
  "bytemuck",
  "glam 0.33.12",
  "half",
@@ -13933,6 +13934,7 @@ dependencies = [
  "ciborium",
  "landlock",
  "libc",
+ "lz4_flex",
  "seccompiler",
  "serde",
  "thiserror 2.0.21",
@@ -13943,6 +13945,7 @@ dependencies = [
  "vane-wasm-host",
  "wat",
  "ziyuan-sandbox-windows",
+ "zstd 0.14.5",
 ]
 
 [[package]]
@@ -14003,7 +14006,6 @@ dependencies = [
  "serde_json",
  "tempfile",
  "thiserror 2.0.21",
- "tracing",
  "vane-protocol",
  "wesl",
 ]
@@ -14209,6 +14211,7 @@ dependencies = [
 name = "vane-wasm-host"
 version = "0.3.0-alpha.2"
 dependencies = [
+ "blake3",
  "tracing",
  "vane-protocol",
  "vane-traits",

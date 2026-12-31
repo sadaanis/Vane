@@ -16,6 +16,7 @@ bevy = { workspace = true, features = [
     "bevy_render",
     "multi_threaded",
 ] }
+blake3.workspace = true
 bytemuck.workspace = true
 glam.workspace = true
 half = "2.7"

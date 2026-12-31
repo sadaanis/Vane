@@ -78,7 +78,25 @@ pub enum CodecError {
     /// Invalid vertex stride or buffer length.
     #[error("invalid codec input: {0}")]
     InvalidInput(String),
+    /// Decompression bomb rejected before exhausting host memory.
+    #[error(
+        "decompression bomb rejected (compressed={compressed_bytes} B, cap={limit_bytes} B): {reason}"
+    )]
+    DecompressionBomb {
+        /// Compressed input byte length.
+        compressed_bytes: usize,
+        /// Enforced output byte cap.
+        limit_bytes: usize,
+        /// Human-readable rejection detail.
+        reason: String,
+    },
 }
+
+/// Default maximum decompressed output size (`128 MiB`) enforced by bounded decoders.
+pub const DEFAULT_MAX_DECOMPRESSED_BYTES: usize = 128 * 1024 * 1024;
+
+/// Default maximum expansion ratio (`100x`) enforced against compression bombs.
+pub const DEFAULT_MAX_EXPANSION_RATIO: usize = 100;
 
 /// Wire-packed lossless mesh payload produced by [`encode_mesh_payload`].
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -151,24 +169,69 @@ pub fn zstd_compress(
     Ok(out)
 }
 
-/// Decompresses a Zstd payload, optionally using the same trained dictionary.
+/// Decompresses a Zstd payload strictly bounded by `max_bytes` and `max_ratio` (streaming in
+/// `64 KiB` chunks — never trusts the Zstd frame content-size header).
 ///
 /// # Errors
-/// Returns [`CodecError::Zstd`] on corrupted input or dictionary mismatch.
-pub fn zstd_decompress(payload: &[u8], dictionary: Option<&[u8]>) -> Result<Vec<u8>, CodecError> {
-    let mut out = Vec::new();
-    if let Some(dict) = dictionary {
-        let mut dec = zstd::stream::Decoder::with_dictionary(payload, dict)
-            .map_err(|e| CodecError::Zstd(format!("create dict decoder: {e}")))?;
-        dec.read_to_end(&mut out)
-            .map_err(|e| CodecError::Zstd(format!("read dict payload: {e}")))?;
+/// Returns [`CodecError::DecompressionBomb`] if output exceeds the clamped cap or
+/// [`CodecError::Zstd`] on corrupt streams.
+pub fn zstd_decompress_bounded(
+    payload: &[u8],
+    dictionary: Option<&[u8]>,
+    max_bytes: usize,
+    max_ratio: usize,
+) -> Result<Vec<u8>, CodecError> {
+    let ratio_cap = payload
+        .len()
+        .saturating_mul(max_ratio.max(1))
+        .max(64 * 1024);
+    let effective_cap = max_bytes.min(ratio_cap);
+
+    let mut reader: Box<dyn Read> = if let Some(dict) = dictionary {
+        Box::new(
+            zstd::stream::Decoder::with_dictionary(payload, dict)
+                .map_err(|e| CodecError::Zstd(format!("create dict decoder: {e}")))?,
+        )
     } else {
-        let mut dec = zstd::stream::Decoder::new(payload)
-            .map_err(|e| CodecError::Zstd(format!("create decoder: {e}")))?;
-        dec.read_to_end(&mut out)
-            .map_err(|e| CodecError::Zstd(format!("read payload: {e}")))?;
+        Box::new(
+            zstd::stream::Decoder::new(payload)
+                .map_err(|e| CodecError::Zstd(format!("create decoder: {e}")))?,
+        )
+    };
+
+    let mut out = Vec::new();
+    let mut chunk = vec![0u8; 64 * 1024];
+    loop {
+        let n = reader
+            .read(&mut chunk)
+            .map_err(|e| CodecError::Zstd(format!("read stream: {e}")))?;
+        if n == 0 {
+            break;
+        }
+        if out.len().saturating_add(n) > effective_cap {
+            return Err(CodecError::DecompressionBomb {
+                compressed_bytes: payload.len(),
+                limit_bytes: effective_cap,
+                reason: "zstd output exceeded bounded ratio/size ceiling".to_owned(),
+            });
+        }
+        out.extend_from_slice(&chunk[..n]);
     }
     Ok(out)
+}
+
+/// Decompresses a Zstd payload using [`DEFAULT_MAX_DECOMPRESSED_BYTES`] and
+/// [`DEFAULT_MAX_EXPANSION_RATIO`].
+///
+/// # Errors
+/// Returns [`CodecError::DecompressionBomb`] or [`CodecError::Zstd`].
+pub fn zstd_decompress(payload: &[u8], dictionary: Option<&[u8]>) -> Result<Vec<u8>, CodecError> {
+    zstd_decompress_bounded(
+        payload,
+        dictionary,
+        DEFAULT_MAX_DECOMPRESSED_BYTES,
+        DEFAULT_MAX_EXPANSION_RATIO,
+    )
 }
 
 /// Compresses a hot SSD chunk using `lz4_flex` with a prepended uncompressed length header.
@@ -176,13 +239,43 @@ pub fn lz4_compress_chunk(raw: &[u8]) -> Vec<u8> {
     lz4_flex::compress_prepend_size(raw)
 }
 
-/// Decompresses a hot SSD chunk previously packed by [`lz4_compress_chunk`].
+/// Decompresses an `lz4_flex` size-prepended payload after validating its declared uncompressed
+/// length against `max_bytes` and `max_ratio` BEFORE allocating.
 ///
 /// # Errors
-/// Returns [`CodecError::Lz4`] if the chunk header or LZ4 stream is corrupt.
-pub fn lz4_decompress_chunk(packed: &[u8]) -> Result<Vec<u8>, CodecError> {
+/// Returns [`CodecError::DecompressionBomb`] or [`CodecError::Lz4`].
+pub fn lz4_decompress_bounded(
+    packed: &[u8],
+    max_bytes: usize,
+    max_ratio: usize,
+) -> Result<Vec<u8>, CodecError> {
+    if packed.len() < 4 {
+        return Err(CodecError::Lz4("truncated lz4 size header".to_owned()));
+    }
+    let declared = u32::from_le_bytes([packed[0], packed[1], packed[2], packed[3]]) as usize;
+    let ratio_cap = packed.len().saturating_mul(max_ratio.max(1)).max(64 * 1024);
+    let effective_cap = max_bytes.min(ratio_cap);
+    if declared > effective_cap {
+        return Err(CodecError::DecompressionBomb {
+            compressed_bytes: packed.len(),
+            limit_bytes: effective_cap,
+            reason: format!("declared lz4 output {declared} B exceeds ceiling"),
+        });
+    }
     lz4_flex::decompress_size_prepended(packed)
         .map_err(|e| CodecError::Lz4(format!("decompress chunk: {e}")))
+}
+
+/// Decompresses a hot SSD chunk previously packed by [`lz4_compress_chunk`] under default caps.
+///
+/// # Errors
+/// Returns [`CodecError::DecompressionBomb`] or [`CodecError::Lz4`] if corrupt or oversized.
+pub fn lz4_decompress_chunk(packed: &[u8]) -> Result<Vec<u8>, CodecError> {
+    lz4_decompress_bounded(
+        packed,
+        DEFAULT_MAX_DECOMPRESSED_BYTES,
+        DEFAULT_MAX_EXPANSION_RATIO,
+    )
 }
 
 /// Encodes raw vertex and triangle-index buffers losslessly via `meshopt-pure 1.3.0`, optionally

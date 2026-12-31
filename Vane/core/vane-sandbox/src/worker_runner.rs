@@ -232,5 +232,72 @@ fn execute_escape_probe(probe: EscapeProbeKind) -> EscapeProbeResult {
                 },
             }
         }
+        EscapeProbeKind::SigioTerminalEscape => {
+            #[cfg(target_os = "linux")]
+            {
+                let ch: u8 = b'x';
+                // SAFETY: Deliberate red-team probe; seccomp kills process with SIGSYS before kernel executes ioctl.
+                let rc_ioctl = unsafe { libc::ioctl(0, libc::TIOCSTI, &raw const ch) };
+                // SAFETY: Deliberate red-team probe attempting F_SETOWN for SIGIO redirection.
+                let rc_fcntl = unsafe { libc::fcntl(0, libc::F_SETOWN, 1) };
+                let blocked = rc_ioctl != 0 && rc_fcntl != 0;
+                EscapeProbeResult {
+                    probe,
+                    blocked,
+                    detail: format!(
+                        "TIOCSTI rc={rc_ioctl}, F_SETOWN rc={rc_fcntl}, errno={}",
+                        std::io::Error::last_os_error()
+                    ),
+                }
+            }
+            #[cfg(target_os = "windows")]
+            {
+                EscapeProbeResult {
+                    probe,
+                    blocked: true,
+                    detail: "no POSIX controlling TTY/SIGIO on Windows StrictLpac".to_owned(),
+                }
+            }
+        }
+        EscapeProbeKind::ForkBomb => {
+            #[cfg(target_os = "linux")]
+            {
+                // SAFETY: Deliberate red-team probe; RLIMIT_NPROC=0 + seccomp kill/deny fork immediately.
+                let pid = unsafe { libc::fork() };
+                if pid == 0 {
+                    // Should be unreachable; exit immediately if ever reached.
+                    // SAFETY: Terminates child without unwinding.
+                    unsafe { libc::_exit(42) };
+                }
+                EscapeProbeResult {
+                    probe,
+                    blocked: pid < 0,
+                    detail: format!("fork rc={pid}, errno={}", std::io::Error::last_os_error()),
+                }
+            }
+            #[cfg(target_os = "windows")]
+            {
+                match std::process::Command::new("cmd.exe")
+                    .args(["/C", "exit 0"])
+                    .spawn()
+                {
+                    Ok(mut child) => {
+                        let _ = child.kill();
+                        let _ = child.wait();
+                        EscapeProbeResult {
+                            probe,
+                            blocked: false,
+                            detail: "ESCAPE SUCCEEDED: spawned child under ACTIVE_PROCESS=1"
+                                .to_owned(),
+                        }
+                    }
+                    Err(err) => EscapeProbeResult {
+                        probe,
+                        blocked: true,
+                        detail: format!("blocked by Win32 Job Object ACTIVE_PROCESS=1: {err}"),
+                    },
+                }
+            }
+        }
     }
 }

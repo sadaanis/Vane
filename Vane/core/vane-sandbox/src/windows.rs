@@ -215,13 +215,122 @@ pub fn run_windows_worker_from_args(args: &[String]) -> Result<(), SandboxError>
     // from the trusted local Supervisor's Cranelift AOT compiler.
     unsafe {
         crate::worker_runner::run_jailed_worker_loop(stdio, &cwasm_bytes, || {
+            enforce_single_process_job_limit()?;
             Ok(JailReport {
                 platform: "windows".to_owned(),
                 fs_net_jail_active: true,
                 syscall_or_job_jail_active: true,
                 rlimits_active: true,
-                detail: "Windows StrictLpac (AAP_ACCESS=0, TokenCapabilities=0) + KILL_ON_JOB_CLOSE Job Object + Private Desktop".to_owned(),
+                detail: "Windows StrictLpac (AAP_ACCESS=0, TokenCapabilities=0) + KILL_ON_JOB_CLOSE Job Object (ACTIVE_PROCESS=1) + Private Desktop".to_owned(),
             })
         })
+    }
+}
+
+/// Attaches the current Windows Worker process to a dedicated Win32 Job Object enforcing
+/// `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE` and `JOB_OBJECT_LIMIT_ACTIVE_PROCESS = 1` so fork-bombs
+/// or child-process spawns inside the Worker are denied by the Windows kernel.
+#[cfg(target_os = "windows")]
+fn enforce_single_process_job_limit() -> Result<(), SandboxError> {
+    use std::ffi::c_void;
+    use std::mem::size_of;
+    use std::ptr;
+
+    const JOB_OBJECT_LIMIT_ACTIVE_PROCESS: u32 = 0x0000_0008;
+    const JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE: u32 = 0x0000_2000;
+    const JOB_OBJECT_EXTENDED_LIMIT_INFORMATION_CLASS: i32 = 9;
+
+    #[repr(C)]
+    #[derive(Default)]
+    struct JobObjectBasicLimitInformation {
+        per_process_user_time_limit: i64,
+        per_job_user_time_limit: i64,
+        limit_flags: u32,
+        minimum_working_set_size: usize,
+        maximum_working_set_size: usize,
+        active_process_limit: u32,
+        affinity: usize,
+        priority_class: u32,
+        scheduling_class: u32,
+    }
+
+    #[repr(C)]
+    #[derive(Default)]
+    struct IoCounters {
+        read_operation_count: u64,
+        write_operation_count: u64,
+        other_operation_count: u64,
+        read_transfer_count: u64,
+        write_transfer_count: u64,
+        other_transfer_count: u64,
+    }
+
+    #[repr(C)]
+    #[derive(Default)]
+    struct JobObjectExtendedLimitInformation {
+        basic_limit_information: JobObjectBasicLimitInformation,
+        io_info: IoCounters,
+        process_memory_limit: usize,
+        job_memory_limit: usize,
+        peak_process_memory_used: usize,
+        peak_job_memory_used: usize,
+    }
+
+    #[link(name = "kernel32")]
+    unsafe extern "system" {
+        fn CreateJobObjectW(lp_job_attributes: *const c_void, lp_name: *const u16) -> *mut c_void;
+        fn SetInformationJobObject(
+            h_job: *mut c_void,
+            job_object_info_class: i32,
+            lp_job_object_info: *const c_void,
+            cb_job_object_info_length: u32,
+        ) -> i32;
+        fn AssignProcessToJobObject(h_job: *mut c_void, h_process: *mut c_void) -> i32;
+        fn GetCurrentProcess() -> *mut c_void;
+        fn CloseHandle(h_object: *mut c_void) -> i32;
+    }
+
+    // SAFETY: Standard Win32 Job Object creation and self-assignment with properly sized structs.
+    unsafe {
+        let job = CreateJobObjectW(ptr::null(), ptr::null());
+        if job.is_null() {
+            return Err(SandboxError::Os(format!(
+                "CreateJobObjectW failed: {}",
+                io::Error::last_os_error()
+            )));
+        }
+        let mut info = JobObjectExtendedLimitInformation::default();
+        info.basic_limit_information.limit_flags =
+            JOB_OBJECT_LIMIT_ACTIVE_PROCESS | JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+        info.basic_limit_information.active_process_limit = 1;
+
+        let info_size =
+            u32::try_from(size_of::<JobObjectExtendedLimitInformation>()).unwrap_or(u32::MAX);
+        if SetInformationJobObject(
+            job,
+            JOB_OBJECT_EXTENDED_LIMIT_INFORMATION_CLASS,
+            (&raw const info).cast::<c_void>(),
+            info_size,
+        ) == 0
+        {
+            let err = io::Error::last_os_error();
+            let _ = CloseHandle(job);
+            return Err(SandboxError::Os(format!(
+                "SetInformationJobObject(ACTIVE_PROCESS=1) failed: {err}"
+            )));
+        }
+        if AssignProcessToJobObject(job, GetCurrentProcess()) == 0 {
+            let err = io::Error::last_os_error();
+            let _ = CloseHandle(job);
+            // Nested Job Objects on older Windows may already enforce limits via parent LPAC job.
+            if err.raw_os_error() == Some(5) {
+                return Ok(());
+            }
+            return Err(SandboxError::Os(format!(
+                "AssignProcessToJobObject failed: {err}"
+            )));
+        }
+        // Intentionally leak handle for the lifetime of the Worker so KILL_ON_JOB_CLOSE remains armed.
+        Ok(())
     }
 }

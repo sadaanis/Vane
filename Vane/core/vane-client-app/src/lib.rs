@@ -12,6 +12,7 @@ pub mod escape_drawer;
 pub mod join_overlay;
 pub mod main_menu;
 pub mod quarantine_modal;
+pub mod revocations;
 pub mod server_browser;
 pub mod settings;
 pub mod slice;
@@ -35,8 +36,9 @@ pub use cache_manager::{CacheManagerState, CachedWorldItem};
 pub use deep_link::{DeepLinkError, VANE_URI_SCHEME, VaneDeepLink};
 pub use discover::DiscoverExperience;
 pub use escape_drawer::{
-    EscapeDrawerState, GuestInputGate, GuestUiLayerRegistry, HOST_OVERLAY_Z_BASE,
-    HOST_TOP_CAMERA_ORDER, HostOverlayCamera,
+    EscapeDrawerState, GuestInputGate, GuestUiElement, GuestUiLayerRegistry, HOST_OVERLAY_Z_BASE,
+    HOST_TOP_CAMERA_ORDER, HostOverlayCamera, clamp_guest_global_z_index,
+    enforce_guest_ui_z_ceiling_system,
 };
 pub use join_overlay::{JoinOverlayState, JoinStage};
 pub use main_menu::{
@@ -44,6 +46,7 @@ pub use main_menu::{
     TOP_UTILITY_BAR_HEIGHT_PX, VaneClientUiPlugin,
 };
 pub use quarantine_modal::QuarantineModalState;
+pub use revocations::{DEFAULT_REVOCATION_POLL_INTERVAL, RevocationEnforcer};
 pub use server_browser::{ServerBrowserEntry, ServerTransportPath, StreamSourceBadge};
 pub use settings::{ClientSettingsState, GiTierPreset, SettingsCategory};
 pub use slice::{VaneClientConfig, parse_client_cli_args, run_vane_client};

@@ -9,6 +9,7 @@
 //!   network capabilities + Win32 Job Object (`KILL_ON_JOB_CLOSE`, `ACTIVE_PROCESS=1`,
 //!   `UILIMIT_ALL`, hard memory cap) + per-worker SID-restricted Named Pipe / anonymous IPC.
 
+pub mod decode_worker;
 pub mod ipc_channel;
 pub mod protocol;
 pub mod worker_runner;
@@ -25,6 +26,10 @@ use thiserror::Error;
 use vane_protocol::IpcError;
 use vane_traits::WasmHostError;
 
+pub use decode_worker::{
+    AssetDecodeKind, DECODE_WORKER_MODE_FLAG, DEFAULT_DECODE_MAX_OUTPUT_BYTES,
+    DEFAULT_DECODE_MAX_RATIO, DecodeAssetReq, DecodeAssetResp, JailedDecodeWorker,
+};
 pub use ipc_channel::FramedIpcStream;
 #[cfg(feature = "red-team-probes")]
 pub use protocol::{EscapeProbeKind, EscapeProbeResult};
@@ -54,6 +59,9 @@ pub enum SandboxError {
     /// Worker exited unexpectedly (e.g. `SIGSYS` on forbidden syscall or OOM).
     #[error("jailed worker terminated unexpectedly: {0}")]
     WorkerTerminated(String),
+    /// Disposable Decode Worker rejected an untrusted asset (e.g. decompression bomb).
+    #[error("decode worker rejected asset: {0}")]
+    DecodeRejected(String),
 }
 
 /// Active handle to an OS-jailed Worker process controlled by the outer Supervisor.

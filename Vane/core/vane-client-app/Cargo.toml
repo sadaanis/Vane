@@ -44,6 +44,7 @@ bevy = { workspace = true, features = [
 bevy_egui.workspace = true
 bevy_hanabi.workspace = true
 bevy_vrm1.workspace = true
+ed25519-dalek.workspace = true
 glam.workspace = true
 iroh.workspace = true
 leafwing-input-manager.workspace = true

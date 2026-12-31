@@ -16,6 +16,7 @@ default = []
 studio-dev-compiler = ["wasmtime/winch"]
 
 [dependencies]
+blake3.workspace = true
 tracing.workspace = true
 vane-protocol.workspace = true
 vane-traits.workspace = true

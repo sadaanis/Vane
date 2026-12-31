@@ -767,10 +767,13 @@ fn classify_instantiation_error(err: wasmtime::Error) -> WasmHostError {
 }
 
 fn classify_call_error(err: wasmtime::Error, budget_ms: u64) -> WasmHostError {
-    if let Some(trap) = err.downcast_ref::<Trap>()
-        && *trap == Trap::Interrupt
-    {
-        return WasmHostError::EpochInterrupted { budget_ms };
+    if let Some(trap) = err.downcast_ref::<Trap>() {
+        if *trap == Trap::Interrupt {
+            return WasmHostError::EpochInterrupted { budget_ms };
+        }
+        if *trap == Trap::StackOverflow {
+            return WasmHostError::ResourceLimitExceeded("wasm stack overflow".to_owned());
+        }
     }
     let msg = err.to_string();
     if msg.contains("epoch") || msg.contains("interrupt") {
