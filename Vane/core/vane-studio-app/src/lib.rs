@@ -21,21 +21,30 @@ pub mod layout;
 pub mod material_graph;
 pub mod mcp_panel;
 pub mod multiplayer_lab;
+pub mod panels;
 pub mod panic_proof;
 pub mod profiler;
 pub mod publish_wizard;
 pub mod release_auditor;
+pub mod scene_world;
 pub mod undo_stack;
 pub mod viewport;
+pub mod viewport_camera;
 pub mod wesl_editor;
 
 use std::path::PathBuf;
 
+use bevy::diagnostic::{EntityCountDiagnosticsPlugin, FrameTimeDiagnosticsPlugin};
 use bevy::ecs::system::SystemParam;
 use bevy::prelude::*;
+use bevy::window::WindowResolution;
 use bevy_egui::{EguiContexts, EguiPlugin, EguiPrimaryContextPass, egui};
 use egui_dock::{DockArea, TabViewer};
 use thiserror::Error;
+use vane_glass_wgpu::{
+    GlassRegionSpec, GlassSurfaceConfig, GlassSurfaceMode, VaneGlassRenderPlugin,
+    VaneGlassRenderSystems, VaneGlassSurfaceQueue,
+};
 use vane_traits::WasmHostError;
 use vane_ui_theme::tokens;
 
@@ -90,6 +99,7 @@ pub use hot_reload::{HotReloadManager, HotReloadMetrics};
 pub use inspector::{StudioInspectorState, apply_entity_position_edit};
 pub use layout::{
     StudioExperienceMode, StudioLayoutState, StudioTab, StudioWorkspacePreset, studio_dock_style,
+    studio_dock_style_for_mode,
 };
 pub use material_graph::{MaterialGraphDoc, MaterialLink, MaterialNode, MaterialNodeKind};
 pub use mcp_panel::{McpAuditRecord, StudioMcpAuditState};
@@ -100,6 +110,7 @@ pub use panic_proof::{CrdtUndoJournal, PanicProofEditorHost, QuarantinedScriptPa
 pub use profiler::StudioProfilerState;
 pub use publish_wizard::{PublishStep, PublishWizardState, VANE_CAS_UPLOAD_ENDPOINT};
 pub use release_auditor::{ReleaseAuditReport, run_baseline_release_audit};
+pub use scene_world::StudioSceneBridge;
 pub use undo_stack::{StudioUndoStack, UndoEntry, UndoTransaction};
 pub use viewport::{CameraNavMode, StudioViewportState, ViewportVisMode};
 pub use wesl_editor::{StudioWeslEditorState, WeslDiagnostic};
@@ -131,9 +142,14 @@ pub struct StudioCliConfig {
     pub project_dir: Option<PathBuf>,
     /// True when `--headless-smoke` is requested (boots IDE ECS + exits cleanly for CI).
     pub headless_smoke: bool,
+    /// Optional starting workspace preset (`--workspace layout|modeling|terrain|...`).
+    pub workspace: Option<StudioWorkspacePreset>,
+    /// Optional initial glass rendering override (`--glass glass|frosted|solid`).
+    pub glass_mode: Option<GlassSurfaceMode>,
 }
 
-/// Parses standard Studio CLI flags (`--project <dir>`, `--headless-smoke`).
+/// Parses standard Studio CLI flags (`--project <dir>`, `--headless-smoke`, `--workspace <name>`,
+/// `--glass <glass|frosted|solid>`).
 pub fn parse_studio_cli_args<I>(args: I) -> StudioCliConfig
 where
     I: IntoIterator<Item = String>,
@@ -147,6 +163,21 @@ where
                     cfg.project_dir = Some(PathBuf::from(dir));
                 }
             }
+            "--workspace" => {
+                if let Some(name) = iter.next() {
+                    cfg.workspace = StudioWorkspacePreset::from_slug(&name);
+                }
+            }
+            "--glass" => {
+                if let Some(mode) = iter.next() {
+                    cfg.glass_mode = match mode.trim().to_ascii_lowercase().as_str() {
+                        "glass" | "liquid" | "liquidglass" => Some(GlassSurfaceMode::LiquidGlass),
+                        "frosted" | "frost" => Some(GlassSurfaceMode::Frosted),
+                        "solid" | "crispsolid" | "off" => Some(GlassSurfaceMode::CrispSolid),
+                        _ => None,
+                    };
+                }
+            }
             "--headless-smoke" => cfg.headless_smoke = true,
             _ => {}
         }
@@ -155,7 +186,7 @@ where
 }
 
 /// Core Bevy `0.20.1` Studio IDE plugin registering resources, fault isolation (`FallbackErrorHandler`),
-/// and the 5-zone `egui_dock` workspace.
+/// live 3D studio scene systems (when windowed), and the dockable `egui_dock` workspace.
 #[derive(Debug, Default, Clone, Copy)]
 pub struct VaneStudioAppPlugin;
 
@@ -183,10 +214,37 @@ impl Plugin for VaneStudioAppPlugin {
             .init_resource::<CrdtUndoJournal>()
             .init_resource::<VbtBreakpointMapper>()
             .init_resource::<ControllerDevToolsState>()
-            .init_resource::<HardwareTierSimulator>();
+            .init_resource::<HardwareTierSimulator>()
+            .init_resource::<panels::modeler_panel::ModelerPanelState>()
+            .init_resource::<panels::fracture_panel::FracturePanelState>()
+            .init_resource::<panels::terrain_planet_panel::TerrainPlanetPanelState>()
+            .init_resource::<panels::anim_2d_panel::Anim2dPanelState>()
+            .init_resource::<panels::shading_audio_panel::ShadingAudioPanelState>()
+            .init_resource::<panels::scripting_nodes_panel::ScriptingNodesPanelState>()
+            .init_resource::<panels::debug_coedit_panel::DebugCoeditPanelState>()
+            .init_resource::<panels::deploy_ecosystem_panel::DeployEcosystemPanelState>()
+            .insert_resource(StudioSceneBridge::seeded_default());
+
+        if !app.world().contains_resource::<GlassSurfaceConfig>() {
+            app.insert_resource(GlassSurfaceConfig::load_or_default());
+        }
+        if !app.world().contains_resource::<VaneGlassSurfaceQueue>() {
+            app.init_resource::<VaneGlassSurfaceQueue>();
+        }
 
         if app.is_plugin_added::<EguiPlugin>() {
-            app.add_systems(EguiPrimaryContextPass, studio_ui_system);
+            app.add_systems(Startup, scene_world::spawn_studio_3d_scene)
+                .add_systems(
+                    Update,
+                    (
+                        scene_world::sync_studio_scene_bridge,
+                        scene_world::step_studio_fracture_shards,
+                        scene_world::draw_studio_viewport_gizmos,
+                        viewport_camera::drive_studio_viewport_camera,
+                        scene_world::update_real_studio_diagnostics,
+                    ),
+                )
+                .add_systems(EguiPrimaryContextPass, studio_ui_system);
         }
     }
 }
@@ -206,6 +264,16 @@ struct StudioDockViewer<'a> {
     multiplayer_lab: &'a mut MultiplayerLabSession,
     publish_wizard: &'a mut PublishWizardState,
     undo: &'a mut StudioUndoStack,
+    modeler: &'a mut panels::modeler_panel::ModelerPanelState,
+    fracture: &'a mut panels::fracture_panel::FracturePanelState,
+    terrain_planet: &'a mut panels::terrain_planet_panel::TerrainPlanetPanelState,
+    anim_2d: &'a mut panels::anim_2d_panel::Anim2dPanelState,
+    shading_audio: &'a mut panels::shading_audio_panel::ShadingAudioPanelState,
+    scripting: &'a mut panels::scripting_nodes_panel::ScriptingNodesPanelState,
+    debug_coedit: &'a mut panels::debug_coedit_panel::DebugCoeditPanelState,
+    deploy_eco: &'a mut panels::deploy_ecosystem_panel::DeployEcosystemPanelState,
+    ctrl_tools: &'a mut ControllerDevToolsState,
+    bridge: &'a mut StudioSceneBridge,
 }
 
 impl TabViewer for StudioDockViewer<'_> {
@@ -219,10 +287,18 @@ impl TabViewer for StudioDockViewer<'_> {
         tab.title().into()
     }
 
+    fn clear_background(&self, tab: &Self::Tab) -> bool {
+        !matches!(tab, StudioTab::Viewport)
+    }
+
     fn ui(&mut self, ui: &mut egui::Ui, tab: &mut Self::Tab) {
         match tab {
             StudioTab::Hierarchy => hierarchy::render_hierarchy_ui(ui, self.hierarchy),
-            StudioTab::Viewport => viewport::render_viewport_ui(ui, self.viewport),
+            StudioTab::Viewport => {
+                let r = ui.max_rect();
+                self.bridge.viewport_rect_pts = Some([r.left(), r.top(), r.width(), r.height()]);
+                viewport::render_viewport_ui(ui, self.viewport);
+            }
             StudioTab::Inspector => inspector::render_inspector_ui(
                 ui,
                 self.hierarchy,
@@ -262,6 +338,48 @@ impl TabViewer for StudioDockViewer<'_> {
             StudioTab::PublishWizard => {
                 publish_wizard::render_publish_wizard_ui(ui, self.publish_wizard);
             }
+            StudioTab::Modeler => {
+                panels::modeler_panel::render_modeler_panel(ui, self.modeler, self.bridge);
+            }
+            StudioTab::Fracture => {
+                panels::fracture_panel::render_fracture_panel(ui, self.fracture, self.bridge);
+            }
+            StudioTab::TerrainPlanet => {
+                panels::terrain_planet_panel::render_terrain_planet_panel(ui, self.terrain_planet);
+            }
+            StudioTab::Anim2d => {
+                panels::anim_2d_panel::render_anim_2d_panel(ui, self.anim_2d, self.bridge);
+            }
+            StudioTab::LookdevGi => {
+                panels::shading_audio_panel::render_lookdev_gi_panel(
+                    ui,
+                    self.shading_audio,
+                    self.bridge,
+                );
+            }
+            StudioTab::AudioDsp => {
+                panels::shading_audio_panel::render_audio_dsp_studio(
+                    ui,
+                    self.shading_audio,
+                    self.audio_mixer,
+                );
+            }
+            StudioTab::VaneBitIde => {
+                panels::scripting_nodes_panel::render_vanebit_ide_panel(ui, self.scripting);
+            }
+            StudioTab::NodeScript => {
+                panels::scripting_nodes_panel::render_node_script_panel(ui, self.scripting);
+            }
+            StudioTab::DebugCoedit => {
+                panels::debug_coedit_panel::render_debug_coedit_panel(
+                    ui,
+                    self.debug_coedit,
+                    self.ctrl_tools,
+                );
+            }
+            StudioTab::DeployEcosystem => {
+                panels::deploy_ecosystem_panel::render_deploy_ecosystem_panel(ui, self.deploy_eco);
+            }
         }
     }
 }
@@ -284,15 +402,138 @@ struct StudioUiPanels<'w> {
     multiplayer_lab: ResMut<'w, MultiplayerLabSession>,
     publish_wizard: ResMut<'w, PublishWizardState>,
     undo: ResMut<'w, StudioUndoStack>,
+    glass_cfg: ResMut<'w, GlassSurfaceConfig>,
+    glass_queue: ResMut<'w, VaneGlassSurfaceQueue>,
+    bridge: ResMut<'w, StudioSceneBridge>,
 }
 
-fn studio_ui_system(mut contexts: EguiContexts, mut panels: StudioUiPanels) {
+#[derive(SystemParam)]
+struct StudioAuthoringPanels<'w> {
+    modeler: ResMut<'w, panels::modeler_panel::ModelerPanelState>,
+    fracture: ResMut<'w, panels::fracture_panel::FracturePanelState>,
+    terrain_planet: ResMut<'w, panels::terrain_planet_panel::TerrainPlanetPanelState>,
+    anim_2d: ResMut<'w, panels::anim_2d_panel::Anim2dPanelState>,
+    shading_audio: ResMut<'w, panels::shading_audio_panel::ShadingAudioPanelState>,
+    scripting: ResMut<'w, panels::scripting_nodes_panel::ScriptingNodesPanelState>,
+    debug_coedit: ResMut<'w, panels::debug_coedit_panel::DebugCoeditPanelState>,
+    deploy_eco: ResMut<'w, panels::deploy_ecosystem_panel::DeployEcosystemPanelState>,
+    ctrl_tools: ResMut<'w, ControllerDevToolsState>,
+}
+
+const OMNI_COMMANDS: &[&str] = &[
+    "Workspace: Layout",
+    "Workspace: Modeling",
+    "Workspace: Terrain",
+    "Workspace: Animation",
+    "Workspace: Shading & Audio",
+    "Workspace: Scripting (VaneBit + Snarl)",
+    "Workspace: Multiplayer & X-Ray",
+    "Workspace: Deploy & Migrate",
+    "Toggle Glass / Frosted / Solid",
+    "Toggle Floor Grid",
+    "Open Publish Wizard",
+];
+
+fn render_omni_bar_modal(
+    ctx: &egui::Context,
+    bar: &mut StudioCommandBarState,
+    layout: &mut StudioLayoutState,
+    glass_cfg: &mut GlassSurfaceConfig,
+    bridge: &mut StudioSceneBridge,
+) {
+    if ctx.input(|i| i.modifiers.command && i.key_pressed(egui::Key::K)) {
+        bar.omni_bar_open = !bar.omni_bar_open;
+    }
+    if ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
+        bar.omni_bar_open = false;
+    }
+    if !bar.omni_bar_open {
+        return;
+    }
+
+    egui::Window::new("Intent Omni-Bar (Ctrl+K)")
+        .collapsible(false)
+        .resizable(false)
+        .anchor(egui::Align2::CENTER_TOP, egui::vec2(0.0, 72.0))
+        .fixed_size(egui::vec2(460.0, 310.0))
+        .show(ctx, |ui| {
+            ui.add(
+                egui::TextEdit::singleline(&mut bar.omni_query)
+                    .hint_text("Type a workspace, action, or tool…")
+                    .desired_width(f32::INFINITY),
+            );
+            ui.separator();
+            let ranked = vane_feel::rank_omni_commands(&bar.omni_query, OMNI_COMMANDS);
+            egui::ScrollArea::vertical().show(ui, |ui| {
+                for cmd in ranked {
+                    if ui.selectable_label(false, cmd).clicked() {
+                        match cmd {
+                            "Workspace: Layout" => {
+                                *layout =
+                                    StudioLayoutState::from_preset(StudioWorkspacePreset::Layout);
+                            }
+                            "Workspace: Modeling" => {
+                                *layout =
+                                    StudioLayoutState::from_preset(StudioWorkspacePreset::Modeling);
+                            }
+                            "Workspace: Terrain" => {
+                                *layout =
+                                    StudioLayoutState::from_preset(StudioWorkspacePreset::Terrain);
+                            }
+                            "Workspace: Animation" => {
+                                *layout = StudioLayoutState::from_preset(
+                                    StudioWorkspacePreset::Animation,
+                                );
+                            }
+                            "Workspace: Shading & Audio" => {
+                                *layout = StudioLayoutState::from_preset(
+                                    StudioWorkspacePreset::ShadingAudio,
+                                );
+                            }
+                            "Workspace: Scripting (VaneBit + Snarl)" => {
+                                *layout = StudioLayoutState::from_preset(
+                                    StudioWorkspacePreset::Scripting,
+                                );
+                            }
+                            "Workspace: Multiplayer & X-Ray" => {
+                                *layout = StudioLayoutState::from_preset(
+                                    StudioWorkspacePreset::MultiplayerLab,
+                                );
+                            }
+                            "Workspace: Deploy & Migrate" => {
+                                *layout =
+                                    StudioLayoutState::from_preset(StudioWorkspacePreset::Deploy);
+                            }
+                            "Toggle Glass / Frosted / Solid" => {
+                                glass_cfg.mode = glass_cfg.mode.cycle_next();
+                                glass_cfg.reduce_transparency_override = false;
+                                let _ = glass_cfg.save();
+                            }
+                            "Toggle Floor Grid" => bridge.show_grid = !bridge.show_grid,
+                            "Open Publish Wizard" => bar.open_publish_wizard = true,
+                            _ => {}
+                        }
+                        bar.omni_bar_open = false;
+                        bar.omni_query.clear();
+                    }
+                }
+            });
+        });
+}
+
+fn studio_ui_system(
+    mut contexts: EguiContexts,
+    mut panels: StudioUiPanels,
+    mut authoring: StudioAuthoringPanels,
+) {
     let Ok(ctx) = contexts.ctx_mut() else {
         return;
     };
-    tokens::apply_vane_theme(ctx);
+    let active_mode = panels.glass_cfg.effective_mode();
+    tokens::apply_vane_theme_with_mode(ctx, active_mode);
+    panels.glass_queue.begin_frame(ctx.pixels_per_point());
 
-    let dock_style = studio_dock_style(ctx.global_style().as_ref());
+    let dock_style = studio_dock_style_for_mode(ctx.global_style().as_ref(), active_mode);
     let mut viewport_ui = egui::Ui::new(
         ctx.clone(),
         egui::Id::new("vane_vantage_studio_viewport"),
@@ -301,7 +542,25 @@ fn studio_ui_system(mut contexts: EguiContexts, mut panels: StudioUiPanels) {
             .max_rect(ctx.viewport_rect()),
     );
 
-    command_bar::render_command_bar(&mut viewport_ui, &mut panels.bar, &mut panels.layout);
+    let bar_rect = command_bar::render_command_bar(
+        &mut viewport_ui,
+        &mut panels.bar,
+        &mut panels.layout,
+        &mut panels.glass_cfg,
+    );
+    panels.glass_queue.push(GlassRegionSpec::panel(
+        1,
+        [
+            bar_rect.left(),
+            bar_rect.top(),
+            bar_rect.width(),
+            bar_rect.height(),
+        ],
+        0.0,
+        2,
+    ));
+
+    panels.bridge.viewport_rect_pts = None;
 
     let mut viewer = StudioDockViewer {
         hierarchy: &mut panels.hierarchy,
@@ -318,36 +577,123 @@ fn studio_ui_system(mut contexts: EguiContexts, mut panels: StudioUiPanels) {
         multiplayer_lab: &mut panels.multiplayer_lab,
         publish_wizard: &mut panels.publish_wizard,
         undo: &mut panels.undo,
+        modeler: &mut authoring.modeler,
+        fracture: &mut authoring.fracture,
+        terrain_planet: &mut authoring.terrain_planet,
+        anim_2d: &mut authoring.anim_2d,
+        shading_audio: &mut authoring.shading_audio,
+        scripting: &mut authoring.scripting,
+        debug_coedit: &mut authoring.debug_coedit,
+        deploy_eco: &mut authoring.deploy_eco,
+        ctrl_tools: &mut authoring.ctrl_tools,
+        bridge: &mut panels.bridge,
     };
 
     egui::CentralPanel::default()
-        .frame(egui::Frame::NONE.fill(tokens::COLOR_BG_CANVAS))
+        .frame(egui::Frame::NONE.fill(egui::Color32::TRANSPARENT))
         .show(&mut viewport_ui, |ui| {
             DockArea::new(&mut panels.layout.dock_state)
                 .style(dock_style)
                 .show_inside(ui, &mut viewer);
         });
+
+    // Queue non-Viewport docked panel rects for `liquid-rust` GPU glass refraction underneath.
+    let mut next_id: u64 = 10;
+    for surface in panels.layout.dock_state.iter_surfaces() {
+        if let Some(tree) = surface.node_tree() {
+            for node in tree.iter() {
+                if let egui_dock::Node::Leaf(leaf) = node {
+                    let active_tab = leaf.tabs().get(leaf.active.0);
+                    if !matches!(
+                        active_tab,
+                        Some(StudioTab::Viewport | StudioTab::NodeScript)
+                    ) {
+                        let r = leaf.viewport;
+                        if r.width() > 20.0 && r.height() > 20.0 {
+                            panels.glass_queue.push(GlassRegionSpec::panel(
+                                next_id,
+                                [r.left(), r.top(), r.width(), r.height()],
+                                10.0,
+                                1,
+                            ));
+                            next_id += 1;
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    render_omni_bar_modal(
+        ctx,
+        &mut panels.bar,
+        &mut panels.layout,
+        &mut panels.glass_cfg,
+        &mut panels.bridge,
+    );
 }
 
-/// Runs Vane VANTAGE cleanly (in `--headless-smoke` mode for CI/CLI verification, or initializing
-/// the full Studio ECS workspace).
+/// Runs Vane VANTAGE natively:
+/// - `--headless-smoke`: runs a 1-tick `MinimalPlugins` ECS verification check and exits cleanly.
+/// - Default: opens the full windowed Bevy `0.20.1` + `wgpu 30` + `vane-glass-wgpu` + `egui_dock`
+///   Pro IDE with live 3D HDR viewport and 8 Blender-style authoring workspaces.
 ///
 /// # Errors
 /// Returns [`StudioError`] if Studio initialization fails.
 pub fn run_vane_studio(cfg: &StudioCliConfig) -> Result<(), StudioError> {
+    let mut glass_cfg = GlassSurfaceConfig::load_or_default();
+    if let Some(override_mode) = cfg.glass_mode {
+        glass_cfg.mode = override_mode;
+        glass_cfg.reduce_transparency_override = false;
+    }
+
     let mut app = App::new();
-    app.add_plugins((MinimalPlugins, VaneStudioAppPlugin));
+    if cfg.headless_smoke {
+        app.add_plugins((MinimalPlugins, VaneStudioAppPlugin));
+    } else {
+        app.add_plugins((
+            DefaultPlugins
+                .set(WindowPlugin {
+                    primary_window: Some(Window {
+                        title: "Vane VANTAGE — Authoring Studio".to_owned(),
+                        resolution: WindowResolution::new(1440, 900),
+                        ..default()
+                    }),
+                    ..default()
+                })
+                .disable::<bevy::log::LogPlugin>(),
+            FrameTimeDiagnosticsPlugin::default(),
+            EntityCountDiagnosticsPlugin::default(),
+            EguiPlugin::default(),
+            VaneGlassRenderPlugin,
+            VaneStudioAppPlugin,
+        ));
+        if let Some(render_app) = app.get_sub_app_mut(bevy::render::RenderApp) {
+            render_app.configure_sets(
+                bevy::core_pipeline::Core3d,
+                VaneGlassRenderSystems::Composite.before(bevy_egui::render::egui_pass),
+            );
+        }
+    }
+
+    app.insert_resource(glass_cfg);
+    if let Some(preset) = cfg.workspace {
+        app.insert_resource(StudioLayoutState::from_preset(preset));
+    }
     if let Some(dir) = &cfg.project_dir
         && let Some(mut assets) = app.world_mut().get_resource_mut::<StudioAssetsState>()
     {
         assets.scan_directory(dir);
     }
-    app.update();
+
     if cfg.headless_smoke {
+        app.update();
         tracing::info!(
             studio = vane_branding::STUDIO_OFFICIAL_NAME,
             "Vane VANTAGE headless smoke update passed cleanly"
         );
+    } else {
+        app.run();
     }
     Ok(())
 }

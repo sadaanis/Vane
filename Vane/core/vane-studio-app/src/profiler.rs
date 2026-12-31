@@ -30,12 +30,12 @@ pub struct StudioProfilerState {
 impl Default for StudioProfilerState {
     fn default() -> Self {
         Self {
-            frame_time_ms: 6.4,
-            sim_tick_ms: 1.8,
-            vram_used_mb: 740,
-            vram_budget_mb: 4_096,
-            draw_calls: 312,
-            entity_count: 148,
+            frame_time_ms: 0.0,
+            sim_tick_ms: 0.0,
+            vram_used_mb: 0,
+            vram_budget_mb: 0,
+            draw_calls: 0,
+            entity_count: 0,
             latest_scopes: None,
         }
     }
@@ -43,24 +43,40 @@ impl Default for StudioProfilerState {
 
 /// Renders the Profiler & Budgets drawer inside an `egui::Ui`.
 pub fn render_profiler_ui(ui: &mut egui::Ui, prof: &StudioProfilerState) {
+    let frame_str = if prof.frame_time_ms > 0.0 {
+        format!("{:.2} ms", prof.frame_time_ms)
+    } else {
+        "—".to_owned()
+    };
+    let sim_str = if prof.sim_tick_ms > 0.0 {
+        format!("{:.2} ms", prof.sim_tick_ms)
+    } else {
+        "—".to_owned()
+    };
     ui.horizontal(|ui| {
         ui.label(
-            egui::RichText::new(format!("Frame: {:.2} ms", prof.frame_time_ms))
-                .color(tokens::COLOR_ACCENT_PRIMARY),
+            egui::RichText::new(format!("Frame: {frame_str}")).color(tokens::COLOR_ACCENT_PRIMARY),
         );
         ui.separator();
-        ui.label(format!("Sim Tick: {:.2} ms", prof.sim_tick_ms));
+        ui.label(format!("Sim Tick: {sim_str}"));
         ui.separator();
         ui.label(format!("Draws: {} / 4000", prof.draw_calls));
         ui.separator();
         ui.label(format!("Entities: {}", prof.entity_count));
     });
-    #[allow(clippy::cast_precision_loss)]
-    let vram_frac = (prof.vram_used_mb as f32 / prof.vram_budget_mb.max(1) as f32).clamp(0.0, 1.0);
-    ui.add(egui::ProgressBar::new(vram_frac).text(format!(
-        "VRAM: {} / {} MiB",
-        prof.vram_used_mb, prof.vram_budget_mb
-    )));
+    if prof.vram_budget_mb > 0 {
+        #[allow(clippy::cast_precision_loss)]
+        let vram_frac = (prof.vram_used_mb as f32 / prof.vram_budget_mb as f32).clamp(0.0, 1.0);
+        ui.add(egui::ProgressBar::new(vram_frac).text(format!(
+            "VRAM: {} / {} MiB",
+            prof.vram_used_mb, prof.vram_budget_mb
+        )));
+    } else {
+        ui.label(
+            egui::RichText::new("VRAM telemetry: live GPU allocator hook inactive")
+                .color(tokens::COLOR_TEXT_MUTED),
+        );
+    }
     if let Some(scopes) = &prof.latest_scopes {
         ui.label(
             egui::RichText::new(format!(
