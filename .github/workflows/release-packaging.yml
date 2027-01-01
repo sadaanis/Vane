@@ -1,4 +1,4 @@
-name: Release Packaging (Linux Native + Windows Velopack)
+name: Release Packaging (Linux AppImage + Windows EXE)
 
 on:
   push:
@@ -6,16 +6,19 @@ on:
   pull_request:
     branches: [main]
 
+permissions:
+  contents: write
+
 jobs:
   package-linux:
-    name: Linux Native AppDir & Flatpak Check
+    name: Linux AppImage (x86_64)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - name: Install native deps
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libudev-dev libwayland-dev libasound2-dev libclang-dev pkg-config
+          sudo apt-get install -y --no-install-recommends libudev-dev libwayland-dev libasound2-dev libclang-dev pkg-config fuse libfuse2 file
       - name: Cache Intel OpenImageDenoise 2.5.1 (Linux)
         id: cache-oidn-linux
         uses: actions/cache@v4
@@ -33,23 +36,24 @@ jobs:
           echo "LD_LIBRARY_PATH=${{ runner.temp }}/oidn/lib:${LD_LIBRARY_PATH}" >> "$GITHUB_ENV"
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
-      - name: Build release binaries & verify zero Wine/Proton
+      - name: Build release binaries & package AppImage
         run: |
           cargo build --release -p vane-client-linux -p vane-server-linux -p vane-vantage-linux
-          chmod +x Linux/Client/packaging/build-appimage.sh "Linux/Vane VANTAGE/packaging/build-appimage.sh"
+          chmod +x Linux/Client/packaging/build-appimage.sh
           ./Linux/Client/packaging/build-appimage.sh dist/VaneClient.AppDir
-          "./Linux/Vane VANTAGE/packaging/build-appimage.sh" dist/VaneVANTAGE.AppDir
-          sha256sum target/release/vane-client-linux target/release/vane-server-linux target/release/vane-vantage-linux > dist/SHA256SUMS-linux.txt
+          curl -fsSL -o appimagetool-x86_64.AppImage \
+            https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
+          chmod +x appimagetool-x86_64.AppImage
+          ARCH=x86_64 ./appimagetool-x86_64.AppImage --appimage-extract-and-run \
+            dist/VaneClient.AppDir dist/Vane-Client-Linux-x86_64.AppImage
+          ls -lh dist/Vane-Client-Linux-x86_64.AppImage
       - uses: actions/upload-artifact@v4
         with:
-          name: vane-linux-native
-          path: |
-            dist/VaneClient.AppDir
-            dist/VaneVANTAGE.AppDir
-            dist/SHA256SUMS-linux.txt
+          name: vane-linux-appimage
+          path: dist/Vane-Client-Linux-x86_64.AppImage
 
   package-windows:
-    name: Windows Native + Velopack Check
+    name: Windows EXE (x86_64)
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -77,18 +81,49 @@ jobs:
           "${{ runner.temp }}\oidn\bin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
-      - name: Enforce Trigger 19A signing gate on tags vs unsigned PRs
+      - name: Build release binaries & stage Windows EXE
         shell: pwsh
         run: |
           cargo build --release -p vane-client-windows -p vane-server-windows -p vane-vantage-windows
-          & "./Windows/Client/packaging/sign-ci.ps1" -ArtifactPath "target\release\vane-client-windows.exe"
-          & "./Windows/Vane VANTAGE/packaging/sign-ci.ps1" -ArtifactPath "target\release\vane-vantage-windows.exe"
-          Get-FileHash target\release\vane-client-windows.exe,target\release\vane-server-windows.exe,target\release\vane-vantage-windows.exe -Algorithm SHA256 | Format-Table -AutoSize > SHA256SUMS-windows.txt
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          Copy-Item target\release\vane-client-windows.exe dist\Vane-Client-Windows-x86_64.exe -Force
+          & "./Windows/Client/packaging/sign-ci.ps1" -ArtifactPath "dist\Vane-Client-Windows-x86_64.exe"
+          Get-Item dist\Vane-Client-Windows-x86_64.exe | Select-Object Name, Length
       - uses: actions/upload-artifact@v4
         with:
-          name: vane-windows-native
-          path: |
-            target/release/vane-client-windows.exe
-            target/release/vane-server-windows.exe
-            target/release/vane-vantage-windows.exe
-            SHA256SUMS-windows.txt
+          name: vane-windows-exe
+          path: dist/Vane-Client-Windows-x86_64.exe
+
+  publish-release:
+    name: Publish GitHub Release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [package-linux, package-windows]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: vane-linux-appimage
+          path: release-assets
+      - uses: actions/download-artifact@v4
+        with:
+          name: vane-windows-exe
+          path: release-assets
+      - name: Generate checksums & publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          cd release-assets
+          chmod +x Vane-Client-Linux-x86_64.AppImage
+          sha256sum Vane-Client-Linux-x86_64.AppImage Vane-Client-Windows-x86_64.exe > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+          if gh release view "$TAG" --repo "${{ github.repository }}" >/dev/null 2>&1; then
+            gh release upload "$TAG" --repo "${{ github.repository }}" --clobber \
+              Vane-Client-Linux-x86_64.AppImage Vane-Client-Windows-x86_64.exe SHA256SUMS.txt
+          else
+            gh release create "$TAG" --repo "${{ github.repository }}" \
+              --title "Vane ${TAG}" \
+              --prerelease \
+              --notes "Vane ${TAG} — clean native Linux AppImage and Windows x86_64 executable." \
+              Vane-Client-Linux-x86_64.AppImage Vane-Client-Windows-x86_64.exe SHA256SUMS.txt
+          fi

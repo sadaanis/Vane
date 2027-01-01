@@ -1,8 +1,9 @@
 [Desktop Entry]
 Type=Application
-Name=Project Vane Client
+Name=Vane
 Comment=Authoritative native WebAssembly gaming runtime
 Exec=vane-client-linux %u
+Icon=vane
 Terminal=false
 Categories=Game;
 MimeType=x-scheme-handler/vane;

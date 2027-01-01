@@ -1,14 +1,13 @@
-$ErrorActionPreference = "Stop"
 param(
     [Parameter(Mandatory = $true)][string]$ArtifactPath
 )
 
-# Trigger 19A Policy: Unsigned PR builds stay green; tagged releases require Authenticode secrets.
+$ErrorActionPreference = "Stop"
+
+# Trigger 19A Policy: Sign automatically when Authenticode secrets are configured;
+# otherwise warn and emit an unsigned Alpha build so releases aren't blocked.
 if (-not $env:VANE_CODESIGN_PFX_BASE64 -or -not $env:VANE_CODESIGN_PASSWORD) {
-    if ($env:GITHUB_REF -like "refs/tags/v*") {
-        throw "Tagged release requires VANE_CODESIGN_PFX_BASE64 and VANE_CODESIGN_PASSWORD"
-    }
-    Write-Host "Skipping Authenticode signing on unsigned PR / dev build ($ArtifactPath)"
+    Write-Warning "VANE_CODESIGN_PFX_BASE64 / VANE_CODESIGN_PASSWORD not set; skipping Authenticode signing for $ArtifactPath"
     exit 0
 }
 

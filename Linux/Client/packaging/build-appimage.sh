@@ -16,9 +16,13 @@ if ldd "${BIN}" | grep -iE 'wine|proton|electron'; then
 fi
 
 rm -rf "${APPDIR}"
-mkdir -p "${APPDIR}/usr/bin" "${APPDIR}/usr/share/applications"
+mkdir -p "${APPDIR}/usr/bin" "${APPDIR}/usr/share/applications" "${APPDIR}/usr/share/icons/hicolor/256x256/apps"
 install -Dm755 "${BIN}" "${APPDIR}/usr/bin/vane-client-linux"
 install -Dm644 "${ROOT_DIR}/Linux/Client/packaging/com.sadaani.VaneClient.desktop" \
   "${APPDIR}/com.sadaani.VaneClient.desktop"
+install -Dm644 "${ROOT_DIR}/Vane/core/vane-branding/assets/icons/vane-256.png" \
+  "${APPDIR}/vane.png"
+install -Dm644 "${ROOT_DIR}/Vane/core/vane-branding/assets/icons/vane-256.png" \
+  "${APPDIR}/usr/share/icons/hicolor/256x256/apps/vane.png"
 ln -sf usr/bin/vane-client-linux "${APPDIR}/AppRun"
 echo "Built clean native Linux AppDir at ${APPDIR} (ldd Wine/Proton check: PASS)"

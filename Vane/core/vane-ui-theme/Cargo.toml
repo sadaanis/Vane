@@ -15,4 +15,4 @@ workspace = true
 [dependencies]
 bevy_egui.workspace = true
 vane-branding.workspace = true
-vane-glass-wgpu = { workspace = true, default-features = false }
+vane-glass-wgpu.workspace = true

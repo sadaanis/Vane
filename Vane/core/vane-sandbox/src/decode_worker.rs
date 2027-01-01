@@ -7,6 +7,7 @@
 
 use std::io::Read;
 use std::path::Path;
+#[cfg(target_os = "linux")]
 use std::process::Command;
 
 use serde::{Deserialize, Serialize};
@@ -284,7 +285,7 @@ pub fn run_windows_decode_worker_from_args() -> Result<(), SandboxError> {
         }
     }
     impl Write for StdioPair<'_> {
-        fn write(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
             self.w.write(buf)
         }
         fn flush(&mut self) -> io::Result<()> {

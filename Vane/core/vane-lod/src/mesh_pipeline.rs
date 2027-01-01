@@ -449,9 +449,9 @@ fn pollster_block_on<F: std::future::Future>(fut: F) -> F::Output {
     use std::task::{Context, Poll, Waker};
     let waker = Waker::noop();
     let mut cx = Context::from_waker(waker);
-    let mut boxed = Box::pin(fut);
+    let mut pinned = std::pin::pin!(fut);
     loop {
-        match boxed.as_mut().poll(&mut cx) {
+        match pinned.as_mut().poll(&mut cx) {
             Poll::Ready(out) => return out,
             Poll::Pending => std::thread::yield_now(),
         }

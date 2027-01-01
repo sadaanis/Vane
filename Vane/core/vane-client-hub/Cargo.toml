@@ -20,7 +20,7 @@ tokio.workspace = true
 tracing.workspace = true
 vane-branding.workspace = true
 vane-client-api.workspace = true
-vane-glass-wgpu = { workspace = true, default-features = false }
+vane-glass-wgpu.workspace = true
 vane-protocol.workspace = true
 vane-social.workspace = true
 x25519-dalek.workspace = true

@@ -102,7 +102,7 @@ vane-data-asset = { path = "Vane/core/vane-data-asset" }
 vane-deploy = { path = "Vane/core/vane-deploy" }
 vane-feel = { path = "Vane/core/vane-feel" }
 vane-fracture = { path = "Vane/core/vane-fracture" }
-vane-glass-wgpu = { path = "Vane/core/vane-glass-wgpu" }
+vane-glass-wgpu = { path = "Vane/core/vane-glass-wgpu", default-features = false }
 vane-i18n = { path = "Vane/core/vane-i18n" }
 vane-lookdev = { path = "Vane/core/vane-lookdev" }
 vane-migrate = { path = "Vane/core/vane-migrate" }

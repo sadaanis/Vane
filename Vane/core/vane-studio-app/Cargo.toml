@@ -65,7 +65,7 @@ vane-deploy.workspace = true
 vane-feel.workspace = true
 vane-fracture.workspace = true
 vane-gi-baker.workspace = true
-vane-glass-wgpu.workspace = true
+vane-glass-wgpu = { workspace = true, features = ["bevy-render"] }
 vane-i18n.workspace = true
 vane-lookdev.workspace = true
 vane-migrate.workspace = true
