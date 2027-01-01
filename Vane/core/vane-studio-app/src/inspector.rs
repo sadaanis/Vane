@@ -60,10 +60,11 @@ pub fn render_inspector_ui(
     ui.separator();
 
     if let Some(node) = hierarchy.selected_node().cloned() {
+        let accent = ui.visuals().selection.stroke.color;
         ui.label(
             egui::RichText::new(format!("{} (#{})", node.name, node.logical_id))
                 .strong()
-                .color(tokens::COLOR_ACCENT_PRIMARY),
+                .color(accent),
         );
         ui.label(
             egui::RichText::new(format!("Kind: {}", node.kind_tag)).color(tokens::COLOR_TEXT_MUTED),

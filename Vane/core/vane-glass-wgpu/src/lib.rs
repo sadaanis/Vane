@@ -1,12 +1,13 @@
 //! Unified custom `wgpu 30` Apple-style Liquid Glass Engine (`vane-glass-wgpu`).
 //!
 //! Provides:
-//! - [`GlassSurfaceMode`] & [`GlassSurfaceConfig`]: shared persisted toggle (`LiquidGlass` /
-//!   `Frosted` / `CrispSolid`) used by both the `rust-glass 0.5.1` Client Hub and Bevy 3D apps.
+//! - [`GlassSurfaceMode`], [`AccentTheme`], [`StatsHudMode`], and [`GlassSurfaceConfig`]:
+//!   shared persisted UI preferences (`~/.config/project-vane/ui_prefs.json`).
 //! - [`GlassRegionSpec`] & [`VaneGlassSurfaceQueue`]: per-frame glass geometry collector.
-//! - [`VaneGlassRenderPlugin`] (feature `bevy-render`): real embedded `liquid-rust 0.2.6` pass
-//!   inside Bevy `0.20.1`'s `Core3d` schedule that refracts the live 3D framebuffer beneath
-//!   Vane VANTAGE panels and in-match Client overlays (`0.00 ms` bypass in `CrispSolid` mode).
+//! - [`VaneGlassRenderPlugin`] (feature `bevy-render`): ported MIT `heonny/egui-glass` WGSL
+//!   continuous-corner SDF refraction, RGB chromatic dispersion, 13-tap Jimenez mip-blur pyramid,
+//!   and Fresnel specular bevel pass inside Bevy `0.20.1`'s `Core3d` schedule (`0.00 ms` bypass
+//!   when Liquid Glass is disabled).
 
 pub mod config;
 pub mod scene;
@@ -14,7 +15,7 @@ pub mod scene;
 #[cfg(feature = "bevy-render")]
 pub mod bevy_node;
 
-pub use config::{GlassSurfaceConfig, GlassSurfaceMode};
+pub use config::{AccentTheme, GlassSurfaceConfig, GlassSurfaceMode, StatsHudMode};
 pub use scene::{GlassRegionSpec, VaneGlassSurfaceQueue};
 
 #[cfg(feature = "bevy-render")]
@@ -25,22 +26,29 @@ mod tests {
     use super::*;
 
     #[test]
-    fn surface_mode_cycles_and_disables_gpu_pass_in_solid() {
+    fn surface_mode_toggles_and_disables_gpu_pass_in_solid() {
         assert_eq!(
-            GlassSurfaceMode::LiquidGlass.cycle_next(),
-            GlassSurfaceMode::Frosted
-        );
-        assert_eq!(
-            GlassSurfaceMode::Frosted.cycle_next(),
+            GlassSurfaceMode::LiquidGlass.toggled(),
             GlassSurfaceMode::CrispSolid
         );
         assert_eq!(
-            GlassSurfaceMode::CrispSolid.cycle_next(),
+            GlassSurfaceMode::CrispSolid.toggled(),
             GlassSurfaceMode::LiquidGlass
         );
         assert!(GlassSurfaceMode::LiquidGlass.uses_gpu_glass());
-        assert!(GlassSurfaceMode::Frosted.uses_gpu_glass());
         assert!(!GlassSurfaceMode::CrispSolid.uses_gpu_glass());
+    }
+
+    #[test]
+    fn accent_theme_and_stats_mode_roundtrip() {
+        for t in AccentTheme::ALL {
+            assert_eq!(AccentTheme::from_slug(t.label()), Some(t));
+        }
+        assert_eq!(StatsHudMode::from_slug("fps"), Some(StatsHudMode::FpsOnly));
+        assert_eq!(
+            StatsHudMode::from_slug("full"),
+            Some(StatsHudMode::FullTelemetry)
+        );
     }
 
     #[test]
@@ -49,7 +57,9 @@ mod tests {
         let path = dir.join("ui_prefs.json");
         let mut cfg = GlassSurfaceConfig {
             mode: GlassSurfaceMode::LiquidGlass,
-            frost_radius: 28.0,
+            accent_theme: AccentTheme::Cobalt,
+            stats_hud_mode: StatsHudMode::FullTelemetry,
+            frost_radius: 18.0,
             reduce_transparency_override: true,
             ..Default::default()
         };

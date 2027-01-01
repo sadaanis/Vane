@@ -1,25 +1,23 @@
-//! Social Graph, Streamer Mode, 4-Player Party Squad, and E2EE Direct Messages (`vane-social`).
+//! Social Graph, Streamer Mode, Party Squad, and E2EE Direct Messages (`vane-social`).
 
 use rust_glass::prelude::*;
 
 use crate::state::HubState;
-use crate::theme::{VANE_ACCENT, VANE_STATUS_OK, VANE_TEXT_MUTED, VANE_TEXT_PRIMARY, pill_badge};
+use crate::theme::{
+    VANE_TEXT_MUTED, VANE_TEXT_PRIMARY, accent_color, surface_card, surface_section,
+};
 
 /// Renders the Social tab backed by real `X25519 + XChaCha20-Poly1305` DM encryption.
-#[expect(
-    clippy::too_many_lines,
-    reason = "2-column squad, friends, and E2EE DM composer layout"
-)]
 pub fn render_social(ui: &mut Ui, state: &mut HubState) {
-    ui.horizontal(|ui| {
-        ui.vertical(ui.available_width() * 0.65, |ui| {
-            ui.styled_text(
-                "Social & Squads",
-                TextStyle::new(26.0).weight(Weight::Heavy),
-                VANE_TEXT_PRIMARY,
-            );
-            ui.secondary("End-to-end encrypted direct messages, rich presence, and cross-world 4-player squads.");
-        });
+    let glass_on = state.surface_cfg.is_glass_enabled();
+    let accent = accent_color(&state.surface_cfg);
+
+    ui.horizontal_centered(|ui| {
+        ui.styled_text(
+            "Social",
+            TextStyle::new(26.0).weight(Weight::Heavy),
+            VANE_TEXT_PRIMARY,
+        );
         ui.spacer();
         ui.toggle(&mut state.social.streamer_mode, "Streamer Mode");
     });
@@ -27,42 +25,30 @@ pub fn render_social(ui: &mut Ui, state: &mut HubState) {
 
     ui.grid(2, 16.0, |ui, col| match col {
         0 => {
-            section(ui, "Party Squad (Max 4)", |ui| {
-                ui.horizontal(|ui| {
-                    pill_badge(
-                        ui,
-                        &format!("{}/4 MEMBERS", state.squad.members.len()),
-                        VANE_ACCENT,
-                    );
-                    ui.space(8.0);
-                    ui.caption(&format!("Squad ID: {}", state.squad.squad_id));
-                });
+            surface_section(ui, glass_on, "Party", |ui| {
+                ui.caption(&format!("{}/4 members", state.squad.members.len()));
                 ui.space(8.0);
                 for member in &state.squad.members {
                     let display = if state.social.streamer_mode {
-                        "Hidden (Streamer Mode)".to_owned()
+                        "Hidden".to_owned()
                     } else {
                         member.clone()
                     };
-                    ui.horizontal(|ui| {
-                        pill_badge(ui, "Leader", VANE_STATUS_OK);
-                        ui.space(8.0);
-                        ui.label(&display);
-                    });
+                    ui.label(&display);
                     ui.space(4.0);
                 }
                 ui.space(8.0);
                 if ui.button("Copy Invite Link").clicked() {
                     state.status_toast = Some(format!(
-                        "Copied squad link: vane://join/{}",
+                        "Copied vane://join/{}",
                         &state.local_endpoint_id[..state.local_endpoint_id.len().min(16)]
                     ));
                 }
             });
             ui.space(14.0);
-            section(ui, "Friends", |ui| {
+            surface_section(ui, glass_on, "Friends", |ui| {
                 if state.social.friends.is_empty() {
-                    ui.secondary("No friends added yet. Sign in to sync your encrypted social graph across devices.");
+                    ui.secondary("No friends yet.");
                 } else {
                     for peer in state.social.friends.clone() {
                         ui.label(&peer);
@@ -71,27 +57,23 @@ pub fn render_social(ui: &mut Ui, state: &mut HubState) {
             });
         }
         _ => {
-            section(ui, "E2EE Direct Messages", |ui| {
-                ui.horizontal(|ui| {
-                    pill_badge(ui, "X25519 + XChaCha20-Poly1305", VANE_STATUS_OK);
-                    ui.space(6.0);
-                    ui.caption("Zero-plaintext relay envelopes");
-                });
+            surface_section(ui, glass_on, "Messages", |ui| {
+                ui.caption("End-to-end encrypted");
                 ui.space(10.0);
                 if state.dm_log.is_empty() {
-                    ui.secondary("Send a message below to seal and verify a real client-side AEAD envelope.");
+                    ui.secondary("No messages yet.");
                 } else {
                     for msg in &state.dm_log {
-                        ui.card(|ui| {
+                        surface_card(ui, glass_on, |ui| {
                             ui.horizontal(|ui| {
                                 ui.styled_text(
                                     &msg.sender,
                                     TextStyle::new(12.5).weight(Weight::Semibold),
-                                    VANE_ACCENT,
+                                    accent,
                                 );
                                 ui.spacer();
                                 ui.styled_text(
-                                    &format!("{} B ciphertext", msg.ciphertext_bytes),
+                                    &format!("{} B", msg.ciphertext_bytes),
                                     TextStyle::new(11.0),
                                     VANE_TEXT_MUTED,
                                 );
@@ -106,7 +88,7 @@ pub fn render_social(ui: &mut Ui, state: &mut HubState) {
                     let w = (ui.available_width() - 88.0).max(120.0);
                     ui.add(
                         TextEdit::new(&mut state.dm_draft)
-                            .hint("Write encrypted message…")
+                            .hint("Write a message…")
                             .width(w),
                     );
                     ui.space(8.0);

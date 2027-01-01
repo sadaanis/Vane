@@ -40,13 +40,12 @@ impl Default for DeployEcosystemPanelState {
             deploy_target_idx: 1,
             server_name: "My Vane World".to_owned(),
             region: "eu-central".to_owned(),
-            deploy_cmd_preview: "Click Generate Deploy Bundle to preview command & config."
-                .to_owned(),
+            deploy_cmd_preview: String::new(),
             migrate_input: "[node name=\"Door\" type=\"Node3D\"]\n".to_owned(),
             migrate_src_idx: 0,
-            migrate_summary: "Paste Godot 4 .tscn or Unity YAML and click Import.".to_owned(),
+            migrate_summary: String::new(),
             installed_plugins: 0,
-            plugin_status: "No plugins loaded — network capability disabled by default.".to_owned(),
+            plugin_status: "0 plugins loaded".to_owned(),
         }
     }
 }

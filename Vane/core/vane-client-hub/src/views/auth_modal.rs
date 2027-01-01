@@ -1,32 +1,23 @@
-//! Liquid Glass Sign-In / Create Account modal wired to `/v1/auth/{login,register}` + `.vanevault`.
+//! Clean Sign-In / Create Account modal wired to `/v1/auth/{login,register}` + `.vanevault`.
 
 use rust_glass::prelude::*;
 
 use crate::state::HubState;
-use crate::theme::{VANE_STATUS_ERR, VANE_TEXT_MUTED, VANE_TEXT_PRIMARY};
+use crate::theme::{VANE_STATUS_ERR, VANE_TEXT_PRIMARY};
 
 /// Renders the Sign-In / Register modal dialog when `state.auth_modal_open` is true.
 pub fn render_auth_modal(ctx: &mut Context, state: &mut HubState) {
     let mut open = state.auth_modal_open;
     let waker = ctx.waker();
-    modal(ctx, Id::new("vane_auth_modal"), &mut open, 440.0, |ui| {
+    modal(ctx, Id::new("vane_auth_modal"), &mut open, 420.0, |ui| {
         ui.styled_text(
             if state.auth_register_mode {
-                "Create Vane Account"
+                "Create Account"
             } else {
-                "Sign In to Project Vane"
+                "Sign In"
             },
             TextStyle::new(22.0).weight(Weight::Heavy),
             VANE_TEXT_PRIMARY,
-        );
-        ui.space(2.0);
-        ui.styled_text(
-            &format!(
-                "Authenticates with Argon2id + Ed25519 PoP via {}",
-                state.api_origin
-            ),
-            TextStyle::new(12.0),
-            VANE_TEXT_MUTED,
         );
         ui.space(12.0);
 
@@ -65,7 +56,7 @@ pub fn render_auth_modal(ctx: &mut Context, state: &mut HubState) {
             let cta = if state.auth_busy {
                 "Verifying…"
             } else if state.auth_register_mode {
-                "Create & Sign In"
+                "Create Account"
             } else {
                 "Sign In"
             };

@@ -11,18 +11,20 @@
 
 use std::time::Instant;
 
+use bevy::diagnostic::{
+    DiagnosticsStore, EntityCountDiagnosticsPlugin, FrameTimeDiagnosticsPlugin,
+};
 use bevy::prelude::*;
 use bevy_egui::{EguiContexts, EguiPlugin, EguiPrimaryContextPass, egui};
 use vane_glass_wgpu::{
-    GlassRegionSpec, GlassSurfaceConfig, GlassSurfaceMode, VaneGlassRenderPlugin,
-    VaneGlassRenderSystems, VaneGlassSurfaceQueue,
+    GlassSurfaceConfig, VaneGlassRenderPlugin, VaneGlassRenderSystems, VaneGlassSurfaceQueue,
 };
 use vane_shader_guard::{DeviceLostEvent, DeviceLostTrap};
 use vane_ui_theme::fonts::{heading, mono_metric, muted, title};
 use vane_ui_theme::{
     COLOR_ACCENT_PRIMARY, COLOR_BG_ELEVATED, COLOR_BG_SURFACE, COLOR_STATUS_ERR, COLOR_STATUS_OK,
-    HAIRLINE_STROKE, apply_vane_theme_with_mode, glass_panel_frame, keycap_hint, panel_card,
-    primary_button, secondary_button, status_badge,
+    HAIRLINE_STROKE, apply_vane_theme_config, keycap_hint, panel_card, primary_button,
+    secondary_button, status_badge,
 };
 
 use crate::cache_manager::{CacheManagerState, render_cache_manager};
@@ -231,12 +233,17 @@ impl Plugin for VaneClientUiPlugin {
         );
 
         if !self.headless {
-            app.add_plugins((EguiPlugin::default(), VaneGlassRenderPlugin))
-                .insert_resource(bevy_egui::EguiGlobalSettings {
-                    auto_create_primary_context: false,
-                    ..default()
-                })
-                .add_systems(EguiPrimaryContextPass, render_client_ui_shell);
+            app.add_plugins((
+                FrameTimeDiagnosticsPlugin::default(),
+                EntityCountDiagnosticsPlugin::default(),
+                EguiPlugin::default(),
+                VaneGlassRenderPlugin,
+            ))
+            .insert_resource(bevy_egui::EguiGlobalSettings {
+                auto_create_primary_context: false,
+                ..default()
+            })
+            .add_systems(EguiPrimaryContextPass, render_client_ui_shell);
 
             if let Some(render_app) = app.get_sub_app_mut(bevy::render::RenderApp) {
                 render_app.configure_sets(
@@ -335,17 +342,16 @@ fn render_client_ui_shell(
     mut join_overlay: ResMut<JoinOverlayState>,
     mut escape_drawer: ResMut<EscapeDrawerState>,
     mut quarantine_modal: ResMut<QuarantineModalState>,
+    diagnostics: Option<Res<DiagnosticsStore>>,
+    mut overlay_cache: Local<crate::in_game_overlay_ui::OverlayUiCache>,
     mut glass: GlassUiResources,
     mut vb: VoidbreakerUiResources,
 ) {
     let Ok(ctx) = contexts.ctx_mut() else {
         return;
     };
-    let active_mode = glass.cfg.as_deref().map_or(
-        GlassSurfaceMode::LiquidGlass,
-        GlassSurfaceConfig::effective_mode,
-    );
-    apply_vane_theme_with_mode(ctx, active_mode);
+    let active_cfg = glass.cfg.as_deref().cloned().unwrap_or_default();
+    apply_vane_theme_config(ctx, &active_cfg);
     if let Some(q) = glass.queue.as_deref_mut() {
         q.begin_frame(ctx.pixels_per_point());
         if let Some(p) = ctx.pointer_hover_pos() {
@@ -531,82 +537,42 @@ fn render_client_ui_shell(
 
     // 5. Isolated Host Overlays (always strictly above creator UI layers)
     let _ = render_join_overlay(ctx, &mut join_overlay);
+    let fps = diagnostics
+        .as_deref()
+        .and_then(|d| d.get(&FrameTimeDiagnosticsPlugin::FPS))
+        .and_then(bevy::diagnostic::Diagnostic::smoothed);
+    let frame_ms = diagnostics
+        .as_deref()
+        .and_then(|d| d.get(&FrameTimeDiagnosticsPlugin::FRAME_TIME))
+        .and_then(bevy::diagnostic::Diagnostic::smoothed);
+    let entities = diagnostics
+        .as_deref()
+        .and_then(|d| d.get(&EntityCountDiagnosticsPlugin::ENTITY_COUNT))
+        .and_then(bevy::diagnostic::Diagnostic::value);
+
+    if let Some(stats_spec) =
+        crate::in_game_overlay_ui::render_stats_hud(ctx, &active_cfg, fps, frame_ms, entities)
+        && let Some(q) = glass.queue.as_deref_mut()
+    {
+        q.push(stats_spec);
+    }
+
     if let Some(ov) = glass.overlay.as_deref_mut()
         && ov.visible
         && !escape_drawer.open
         && quarantine_modal.active_incident.is_none()
+        && let Some(cfg) = glass.cfg.as_deref_mut()
+        && let Some(region) = crate::in_game_overlay_ui::render_in_game_overlay(
+            ctx,
+            ov,
+            cfg,
+            &mut escape_drawer,
+            &mut overlay_cache,
+            (fps, frame_ms, entities),
+        )
+        && let Some(q) = glass.queue.as_deref_mut()
     {
-        let resp = egui::Area::new(egui::Id::new("vane_liquid_glass_shift_tab_overlay"))
-            .anchor(egui::Align2::CENTER_CENTER, egui::vec2(0.0, 0.0))
-            .order(egui::Order::Foreground)
-            .show(ctx, |ui| {
-                glass_panel_frame(active_mode, 18)
-                    .fill(if active_mode == GlassSurfaceMode::CrispSolid {
-                        COLOR_BG_SURFACE
-                    } else {
-                        egui::Color32::from_rgba_unmultiplied(11, 15, 20, 198)
-                    })
-                    .show(ui, |ui| {
-                        ui.set_min_width(430.0);
-                        ui.horizontal(|ui| {
-                            ui.label(heading("Project Vane Overlay"));
-                            ui.with_layout(
-                                egui::Layout::right_to_left(egui::Align::Center),
-                                |ui| {
-                                    keycap_hint(ui, "Shift+Tab");
-                                },
-                            );
-                        });
-                        ui.label(muted("Live host controls refracting the active 3D scene"));
-                        ui.add_space(10.0);
-
-                        if let Some(cfg) = glass.cfg.as_deref_mut() {
-                            ui.horizontal(|ui| {
-                                ui.label("Surface:");
-                                for (m, label) in [
-                                    (GlassSurfaceMode::LiquidGlass, "Liquid Glass"),
-                                    (GlassSurfaceMode::Frosted, "Frosted"),
-                                    (GlassSurfaceMode::CrispSolid, "Crisp Solid"),
-                                ] {
-                                    if ui.selectable_label(cfg.mode == m, label).clicked() {
-                                        cfg.mode = m;
-                                        cfg.reduce_transparency_override = false;
-                                        let _ = cfg.save();
-                                    }
-                                }
-                            });
-                            ui.add_space(8.0);
-                        }
-
-                        ui.checkbox(&mut ov.streamer_mode, "Streamer Mode (mask IDs & invites)");
-                        ui.label(mono_metric(format!(
-                            "Clip Ring: {} s · Open latency: {} µs",
-                            ov.clip_ring_seconds, ov.last_open_us
-                        )));
-                        ui.add_space(10.0);
-                        ui.horizontal(|ui| {
-                            if primary_button(ui, "Resume").clicked() {
-                                ov.visible = false;
-                            }
-                            if secondary_button(ui, "Pause Menu").clicked() {
-                                ov.visible = false;
-                                escape_drawer.open = true;
-                            }
-                        });
-                    });
-            });
-        if let Some(q) = glass.queue.as_deref_mut() {
-            let r = resp.response.rect;
-            q.push(GlassRegionSpec {
-                id: 1,
-                rect_pts: [r.min.x, r.min.y, r.width(), r.height()],
-                corner_radius: 20.0,
-                z_layer: 10,
-                tint: None,
-                interactive: true,
-                container_group: None,
-            });
-        }
+        q.push(region);
     }
     render_escape_drawer(ctx, &mut escape_drawer);
     render_quarantine_modal(ctx, &mut quarantine_modal);

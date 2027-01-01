@@ -86,6 +86,9 @@ fn main() -> anyhow::Result<()> {
                 _ => vane_client_hub::GlassSurfaceMode::LiquidGlass,
             });
         }
+        if let Some([_, theme_slug, ..]) = args.windows(2).find(|w| w[0] == "--hub-theme") {
+            hub_cfg.force_accent_theme = vane_client_hub::AccentTheme::from_slug(theme_slug);
+        }
         vane_client_hub::run_client_hub(hub_cfg)
             .map_err(|err| anyhow::anyhow!("vane-client-hub failed: {err}"))?;
         return Ok(());

@@ -1,12 +1,12 @@
-//! Rich World Detail view with interactive screenshot gallery, live matching servers, controls,
-//! license metadata, and Solo / Host actions.
+//! Clean World Detail view with screenshot gallery, actions, controls, and release notes.
 
 use rust_glass::prelude::*;
 
 use crate::image_cache::HubImageCache;
 use crate::state::HubState;
 use crate::theme::{
-    VANE_ACCENT, VANE_STATUS_OK, VANE_TEXT_MUTED, VANE_TEXT_PRIMARY, draw_image_cover, pill_badge,
+    VANE_TEXT_MUTED, VANE_TEXT_PRIMARY, accent_color, draw_image_cover, surface_card,
+    surface_section,
 };
 
 /// Renders the World Detail page for `world_id`.
@@ -20,6 +20,9 @@ pub fn render_world_detail(
     images: &HubImageCache,
     world_id: &str,
 ) {
+    let glass_on = state.surface_cfg.is_glass_enabled();
+    let accent = accent_color(&state.surface_cfg);
+
     let Some(world) = state
         .worlds
         .iter()
@@ -30,19 +33,21 @@ pub fn render_world_detail(
         return;
     };
 
-    ui.horizontal(|ui| {
+    ui.horizontal_centered(|ui| {
         if ui.button("← Back").clicked() {
             state.selected_world_id = None;
             return;
         }
         ui.spacer();
-        pill_badge(ui, &format!("v{}", world.version), VANE_ACCENT);
-        ui.space(6.0);
-        pill_badge(ui, &world.license, VANE_STATUS_OK);
+        ui.styled_text(
+            &format!("v{} · {}", world.version, world.license),
+            TextStyle::new(12.5),
+            VANE_TEXT_MUTED,
+        );
     });
     ui.space(12.0);
 
-    // Large Active Gallery Stage
+    // Gallery Stage
     let shots = &world.screenshots;
     let active_idx = state
         .active_screenshot_idx
@@ -61,22 +66,22 @@ pub fn render_world_detail(
         draw_image_cover(
             &mut p,
             main_rect,
-            Corner::Radius(24.0),
+            Corner::Radius(22.0),
             tex.id,
             (tex.width, tex.height),
             Color::WHITE,
         );
-        p.stroke(main_rect, Corner::Radius(24.0), 1.0, Color::white(0.18));
+        p.stroke(main_rect, Corner::Radius(22.0), 1.0, Color::white(0.16));
     } else {
         ui.painter()
-            .fill(main_rect, Corner::Radius(24.0), Color::hex(0x0012_1821));
+            .fill(main_rect, Corner::Radius(22.0), Color::hex(0x0012_1821));
     }
     if let Some(s) = active_shot {
         ui.space(6.0);
         ui.caption(&s.caption);
     }
 
-    // Clickable Thumbnail Strip
+    // Thumbnail Strip
     if shots.len() > 1 {
         ui.space(8.0);
         ui.horizontal(|ui| {
@@ -93,13 +98,13 @@ pub fn render_world_detail(
                     draw_image_cover(
                         &mut p,
                         r.rect,
-                        Corner::Radius(12.0),
+                        Corner::Radius(10.0),
                         tex.id,
                         (tex.width, tex.height),
                         Color::WHITE,
                     );
                     if idx == active_idx {
-                        p.stroke(r.rect, Corner::Radius(12.0), 2.0, VANE_ACCENT);
+                        p.stroke(r.rect, Corner::Radius(10.0), 2.0, accent);
                     }
                 }
                 if r.clicked {
@@ -111,20 +116,20 @@ pub fn render_world_detail(
 
     ui.space(16.0);
 
-    // Title + Actions Row
-    ui.card(|ui| {
-        ui.horizontal(|ui| {
+    // Title + Actions Card
+    surface_card(ui, glass_on, |ui| {
+        ui.horizontal_centered(|ui| {
             ui.vertical(ui.available_width() * 0.62, |ui| {
                 ui.styled_text(
                     &world.title,
                     TextStyle::new(26.0).weight(Weight::Heavy),
                     VANE_TEXT_PRIMARY,
                 );
-                ui.space(4.0);
-                ui.secondary(&format!("by {} · {}", world.creator_name, world.genre));
+                ui.space(2.0);
+                ui.secondary(&format!("{} · {}", world.creator_name, world.genre));
             });
             ui.spacer();
-            if ui.prominent_button("Play Solo").clicked() {
+            if ui.prominent_button("Play").clicked() {
                 match HubState::launch_voidbreaker_process(&[]) {
                     Ok(()) => {
                         state.status_toast = Some(format!("Launching {}…", world.title));
@@ -135,38 +140,32 @@ pub fn render_world_detail(
                 }
             }
             ui.space(6.0);
-            if ui.button("Host for Friends").clicked() {
+            if ui.button("Host Session").clicked() {
                 state.host_modal_open = true;
             }
         });
         ui.space(10.0);
         ui.label(&world.description);
         ui.space(10.0);
-        ui.horizontal(|ui| {
-            ui.caption(&format!("Full package: {} MiB", world.download_size_mb));
-            ui.space(14.0);
-            ui.caption(&format!("Spawn cell: {} MiB", world.spawn_size_mb));
-            ui.space(14.0);
-            ui.caption(&format!("Live servers: {}", world.active_servers));
-            ui.space(14.0);
-            ui.caption(&format!("Players online: {}", world.players_online));
-        });
+        ui.caption(&format!(
+            "{} MiB · {} MiB spawn · {} servers",
+            world.download_size_mb, world.spawn_size_mb, world.active_servers
+        ));
     });
 
     ui.space(14.0);
 
-    // Controls & Release Notes
     ui.grid(2, 14.0, |ui, col| match col {
-        0 => section(ui, "Controls", |ui| {
+        0 => surface_section(ui, glass_on, "Controls", |ui| {
             for hint in &world.controls_summary {
                 ui.label(hint);
             }
         }),
-        _ => section(ui, "Release Notes", |ui| {
+        _ => surface_section(ui, glass_on, "Release Notes", |ui| {
             ui.label(&world.release_notes);
             ui.space(6.0);
             ui.styled_text(
-                &format!("Platforms: {}", world.supported_platforms.join(", ")),
+                &world.supported_platforms.join(" · "),
                 TextStyle::new(12.0),
                 VANE_TEXT_MUTED,
             );

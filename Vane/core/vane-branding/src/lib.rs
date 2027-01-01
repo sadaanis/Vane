@@ -6,7 +6,7 @@
 pub mod tokens;
 
 /// Canonical platform product name.
-pub const PLATFORM_NAME: &str = "Project Vane";
+pub const PLATFORM_NAME: &str = "Vane";
 
 /// Official trademark-safe name of the authoring IDE / engine suite.
 pub const STUDIO_OFFICIAL_NAME: &str = "Vane VANTAGE";
@@ -33,6 +33,12 @@ pub const VANE_LOGO_SVG: &str = include_str!("../assets/vane-logo.svg");
 
 /// Embedded Vane VANTAGE Studio isometric SVG logo.
 pub const VANTAGE_LOGO_SVG: &str = include_str!("../assets/vantage-logo.svg");
+
+/// Embedded transparent white Vane emblem PNG (`Logos/1.png` cutout).
+pub const VANE_LOGO_PNG: &[u8] = include_bytes!("../assets/vane-logo-white.png");
+
+/// Embedded transparent white VANTAGE wordmark PNG (`Logos/2.png` cutout).
+pub const VANTAGE_LOGO_PNG: &[u8] = include_bytes!("../assets/vantage-logo-white.png");
 
 /// Embedded raw JSON design tokens mirrored by the `vane.sadaani.com` web portal.
 pub const DESIGN_TOKENS_JSON: &str = include_str!("../assets/tokens.json");

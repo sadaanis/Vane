@@ -24,6 +24,19 @@ pub struct HubImageCache {
 }
 
 impl HubImageCache {
+    /// Decodes the embedded real `Vane` logo PNG into memory under key `"__vane_logo"`.
+    pub fn preload_brand_logos(&mut self) {
+        if self.decoded.contains_key("__vane_logo") {
+            return;
+        }
+        if let Ok(img) = image::load_from_memory(vane_branding::VANE_LOGO_PNG) {
+            let rgba = img.to_rgba8();
+            let (w, h) = rgba.dimensions();
+            self.decoded
+                .insert("__vane_logo".to_owned(), (w, h, rgba.into_raw()));
+        }
+    }
+
     /// Pre-decodes official *Vane: Voidbreaker* media assets from local disk if available.
     pub fn preload_local_voidbreaker_media(&mut self) {
         let base_candidates = [

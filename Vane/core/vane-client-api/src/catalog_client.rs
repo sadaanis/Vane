@@ -359,7 +359,7 @@ pub fn local_installed_fallback_worlds() -> Vec<LiveWorldEntry> {
         tagline: "Zero-load orbital flight, planetary entry, and EVA starship combat.".to_owned(),
         description: "Pilot modular starships seamlessly from deep space down through volumetric atmosphere into canyon-scarred procedural planets. Walk inside your pressurized cabin, trigger airlock decompression, and lock mag-boots onto derelict hulls in full 6-DoF multiplayer with deterministic 60 Hz oxijolt physics and Steam Audio acoustics."
             .to_owned(),
-        creator_name: "Project Vane Official".to_owned(),
+        creator_name: "Vane Official".to_owned(),
         creator_verified: true,
         genre: "Space Combat".to_owned(),
         tags: vec![

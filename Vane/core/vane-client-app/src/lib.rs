@@ -10,6 +10,7 @@ pub mod deep_link;
 pub mod discover;
 pub mod escape_drawer;
 pub mod hub;
+pub mod in_game_overlay_ui;
 pub mod join_overlay;
 pub mod main_menu;
 pub mod overlay;
@@ -50,7 +51,7 @@ pub use main_menu::{
     ClientShellMode, ClientShellState, MainMenuTab, NAV_RAIL_COLLAPSED_PX, NAV_RAIL_EXPANDED_PX,
     TOP_UTILITY_BAR_HEIGHT_PX, VaneClientUiPlugin,
 };
-pub use overlay::ClientOverlayState;
+pub use overlay::{ClientOverlayState, OverlayTab, VoiceOverlayState};
 pub use panic_kill::{PanicKillReceipt, execute_panic_worker_kill};
 pub use quarantine_modal::QuarantineModalState;
 pub use revocations::{DEFAULT_REVOCATION_POLL_INTERVAL, RevocationEnforcer};

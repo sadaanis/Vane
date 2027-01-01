@@ -1,30 +1,26 @@
-//! Live Ed25519-authenticated Server Directory view (zero fake rows or fake pings).
+//! Live Server Directory view (zero fake rows or fake pings).
 
 use rust_glass::prelude::*;
 
 use crate::state::HubState;
 use crate::theme::{
-    VANE_ACCENT, VANE_STATUS_OK, VANE_STATUS_WARN, VANE_TEXT_MUTED, VANE_TEXT_PRIMARY, pill_badge,
+    VANE_STATUS_OK, VANE_TEXT_MUTED, VANE_TEXT_PRIMARY, surface_card, surface_section,
 };
 
 /// Renders the Servers tab.
 #[expect(
     clippy::too_many_lines,
-    reason = "Direct connect card, honest empty state, and authenticated server table"
+    reason = "Direct connect bar, honest empty state, and authenticated server table"
 )]
 pub fn render_servers(ui: &mut Ui, state: &mut HubState) {
-    ui.horizontal(|ui| {
-        ui.vertical(ui.available_width() * 0.65, |ui| {
-            ui.styled_text(
-                "Servers",
-                TextStyle::new(26.0).weight(Weight::Heavy),
-                VANE_TEXT_PRIMARY,
-            );
-            ui.secondary(&format!(
-                "Live Ed25519 directory · {}/v1/servers/directory",
-                state.api_origin
-            ));
-        });
+    let glass_on = state.surface_cfg.is_glass_enabled();
+
+    ui.horizontal_centered(|ui| {
+        ui.styled_text(
+            "Servers",
+            TextStyle::new(26.0).weight(Weight::Heavy),
+            VANE_TEXT_PRIMARY,
+        );
         ui.spacer();
         let refresh_label = if state.refreshing_servers {
             "Refreshing…"
@@ -35,14 +31,14 @@ pub fn render_servers(ui: &mut Ui, state: &mut HubState) {
             state.refresh_remote_data(None);
         }
         ui.space(6.0);
-        if ui.prominent_button("Host for Friends").clicked() {
+        if ui.prominent_button("Host Session").clicked() {
             state.host_modal_open = true;
         }
     });
     ui.space(12.0);
 
-    // Direct `vane://join/<EndpointId>` connect card
-    ui.card(|ui| {
+    // Direct `vane://join/<EndpointId>` connect bar
+    surface_card(ui, glass_on, |ui| {
         ui.horizontal_centered(|ui| {
             ui.styled_text(
                 "Direct Connect",
@@ -50,7 +46,7 @@ pub fn render_servers(ui: &mut Ui, state: &mut HubState) {
                 VANE_TEXT_PRIMARY,
             );
             ui.space(10.0);
-            let input_w = (ui.available_width() - 120.0).max(180.0);
+            let input_w = (ui.available_width() - 110.0).max(180.0);
             ui.add(
                 TextEdit::new(&mut state.direct_join_uri)
                     .hint("vane://join/<EndpointId>")
@@ -60,7 +56,7 @@ pub fn render_servers(ui: &mut Ui, state: &mut HubState) {
             if ui.button("Join").clicked() {
                 let target = state.direct_join_uri.trim().to_owned();
                 if target.is_empty() {
-                    state.status_toast = Some("Enter a vane://join/<EndpointId> URI.".to_owned());
+                    state.status_toast = Some("Enter a vane://join URI.".to_owned());
                 } else {
                     match HubState::launch_voidbreaker_process(std::slice::from_ref(&target)) {
                         Ok(()) => {
@@ -90,38 +86,22 @@ pub fn render_servers(ui: &mut Ui, state: &mut HubState) {
         .collect();
 
     if rows.is_empty() {
-        ui.card(|ui| {
-            ui.horizontal(|ui| {
-                pill_badge(
-                    ui,
-                    if state.api_online {
-                        "0 LIVE SERVERS"
-                    } else {
-                        "OFFLINE / SOLO READY"
-                    },
-                    if state.api_online {
-                        VANE_ACCENT
-                    } else {
-                        VANE_STATUS_WARN
-                    },
-                );
-            });
-            ui.space(8.0);
+        surface_card(ui, glass_on, |ui| {
             ui.styled_text(
-                "No live servers are broadcasting right now.",
-                TextStyle::new(17.0).weight(Weight::Semibold),
+                "No live servers right now.",
+                TextStyle::new(16.0).weight(Weight::Semibold),
                 VANE_TEXT_PRIMARY,
             );
             ui.space(4.0);
-            ui.secondary("Host a private or LAN session for friends, or jump straight into Voidbreaker solo.");
+            ui.secondary("Host a session for friends or play solo.");
             ui.space(12.0);
             ui.horizontal(|ui| {
-                if ui.prominent_button("Play Voidbreaker Solo").clicked() {
+                if ui.prominent_button("Play Solo").clicked() {
                     let _ = HubState::launch_voidbreaker_process(&[]);
-                    state.status_toast = Some("Launching Vane: Voidbreaker solo…".to_owned());
+                    state.status_toast = Some("Launching Vane: Voidbreaker…".to_owned());
                 }
                 ui.space(8.0);
-                if ui.button("Host for Friends").clicked() {
+                if ui.button("Host Session").clicked() {
                     state.host_modal_open = true;
                 }
             });
@@ -146,7 +126,7 @@ pub fn render_servers(ui: &mut Ui, state: &mut HubState) {
         })
         .collect();
 
-    section(ui, "Active Servers", |ui| {
+    surface_section(ui, glass_on, "Active Servers", |ui| {
         table(
             ui,
             &["Server", "Region", "Players", "Trust", "Ping"],
@@ -154,20 +134,20 @@ pub fn render_servers(ui: &mut Ui, state: &mut HubState) {
         );
         ui.space(10.0);
         for srv in &rows {
-            ui.horizontal(|ui| {
+            ui.horizontal_centered(|ui| {
                 ui.styled_text(
                     &srv.title,
-                    TextStyle::new(13.0).weight(Weight::Medium),
+                    TextStyle::new(13.5).weight(Weight::Medium),
                     VANE_TEXT_PRIMARY,
                 );
                 if srv.verified {
-                    ui.space(6.0);
-                    pill_badge(ui, "Verified", VANE_STATUS_OK);
+                    ui.space(8.0);
+                    ui.styled_text("Verified", TextStyle::new(11.5), VANE_STATUS_OK);
                 }
                 ui.spacer();
                 ui.styled_text(
                     &srv.endpoint_id[..srv.endpoint_id.len().min(12)],
-                    TextStyle::new(11.0),
+                    TextStyle::new(11.5),
                     VANE_TEXT_MUTED,
                 );
                 ui.space(8.0);

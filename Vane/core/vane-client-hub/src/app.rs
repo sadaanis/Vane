@@ -1,15 +1,12 @@
-//! Root `rust-glass` `App` shell hosting the full-bleed cosmic wallpaper, floating Liquid Glass
-//! sidebar, top search & Glass/Frosted/Solid utility bar, scrollable stage, and modals.
+//! Root `rust-glass` `App` shell hosting the general theme-colored ambient backdrop,
+//! floating Liquid Glass sidebar with real `Vane` logo, minimal search bar, scrollable stage,
+//! and modals.
 
 use rust_glass::prelude::*;
-use vane_glass_wgpu::GlassSurfaceMode;
 
 use crate::image_cache::HubImageCache;
 use crate::state::{HubConfig, HubNavTab, HubState};
-use crate::theme::{
-    VANE_ACCENT, VANE_BG_CANVAS, VANE_STATUS_OK, VANE_STATUS_WARN, VANE_TEXT_MUTED,
-    VANE_TEXT_PRIMARY, apply_surface_config, draw_image_cover,
-};
+use crate::theme::{VANE_TEXT_PRIMARY, apply_surface_config, draw_image_cover, paint_hub_backdrop};
 use crate::views;
 
 /// Root native Client Hub application.
@@ -24,6 +21,7 @@ impl VaneClientHubApp {
     #[must_use]
     pub fn new(cfg: HubConfig) -> Self {
         let mut images = HubImageCache::default();
+        images.preload_brand_logos();
         images.preload_local_voidbreaker_media();
         Self {
             state: HubState::new(&cfg),
@@ -51,7 +49,7 @@ impl App for VaneClientHubApp {
 
     #[expect(
         clippy::too_many_lines,
-        reason = "Root frame layout renders backdrop, sidebar, top bar, stage, and modals"
+        reason = "Top-level Client Hub layout: ambient backdrop, sidebar, search bar, stage, and modals"
     )]
     fn update(&mut self, ctx: &mut Context, _info: &FrameInfo) {
         let _ = self.state.drain_events();
@@ -59,43 +57,17 @@ impl App for VaneClientHubApp {
         apply_surface_config(ctx, &self.state.surface_cfg);
 
         let screen = ctx.screen;
-        let mode = self.state.surface_cfg.effective_mode();
 
-        // 1. Atmospheric Backdrop (real Voidbreaker cosmic frame behind Liquid Glass / Frosted;
-        //    crisp obsidian solid surface with zero blur work in Crisp Solid mode).
+        // 1. General theme-tinted ambient backdrop (no game wallpaper)
         {
             let mut bg = ctx.background();
-            bg.fill(screen, Corner::Radius(0.0), VANE_BG_CANVAS);
-            if mode.uses_gpu_glass()
-                && let Some(hero) = self.images.get("hero_banner.png")
-            {
-                let tint = if mode == GlassSurfaceMode::LiquidGlass {
-                    Color::white(0.46)
-                } else {
-                    Color::white(0.24)
-                };
-                draw_image_cover(
-                    &mut bg,
-                    screen,
-                    Corner::Radius(0.0),
-                    hero.id,
-                    (hero.width, hero.height),
-                    tint,
-                );
-                bg.gradient(
-                    screen,
-                    Corner::Radius(0.0),
-                    Color::hex(0x000B_0F14).alpha(0.68),
-                    Color::hex(0x000B_0F14).alpha(0.88),
-                    vec2(0.0, 1.0),
-                );
-            }
+            paint_hub_backdrop(&mut bg, screen, &self.state.surface_cfg);
         }
 
-        // 2. Layout Geometry (16 px Apple-style floating margins)
+        // 2. Layout Geometry
         let pad = 16.0;
-        let sidebar_w = 236.0;
-        let topbar_h = 58.0;
+        let sidebar_w = 224.0;
+        let topbar_h = 54.0;
         let sidebar_rect = Rect::from_min_size(
             vec2(pad, pad),
             vec2(sidebar_w, (screen.height() - pad * 2.0).max(200.0)),
@@ -111,27 +83,30 @@ impl App for VaneClientHubApp {
             ),
         );
 
-        // 3. Floating Liquid Glass Sidebar
+        // 3. Sidebar with real Vane logo
         Panel::new("vane_hub_sidebar", sidebar_rect)
             .corner(Corner::Radius(24.0))
             .padding(14.0)
             .show(ctx, |ui| {
-                // Brand Header
-                ui.horizontal(|ui| {
-                    let badge_r = ui.allocate(vec2(32.0, 32.0));
-                    let mut p = ui.painter();
-                    p.fill(badge_r, Corner::Radius(10.0), VANE_ACCENT.alpha(0.22));
-                    p.stroke(badge_r, Corner::Radius(10.0), 1.0, VANE_ACCENT.alpha(0.65));
-                    p.icon(badge_r.center(), 17.0, Icon::Flash, VANE_ACCENT);
-                    ui.space(6.0);
-                    ui.vertical(140.0, |ui| {
-                        ui.styled_text(
-                            "Project Vane",
-                            TextStyle::new(15.5).weight(Weight::Bold),
-                            VANE_TEXT_PRIMARY,
+                ui.horizontal_centered(|ui| {
+                    let logo_r = ui.allocate(vec2(30.0, 30.0));
+                    if let Some(logo) = self.images.get("__vane_logo") {
+                        let mut p = ui.painter();
+                        draw_image_cover(
+                            &mut p,
+                            logo_r,
+                            Corner::Radius(7.0),
+                            logo.id,
+                            (logo.width, logo.height),
+                            Color::WHITE,
                         );
-                        ui.styled_text("Native Client 1.1", TextStyle::new(11.0), VANE_TEXT_MUTED);
-                    });
+                    }
+                    ui.space(8.0);
+                    ui.styled_text(
+                        vane_branding::PLATFORM_NAME,
+                        TextStyle::new(18.0).weight(Weight::Bold),
+                        VANE_TEXT_PRIMARY,
+                    );
                 });
 
                 ui.space(14.0);
@@ -157,47 +132,20 @@ impl App for VaneClientHubApp {
                     }
                 }
 
-                // Bottom Account & Connectivity Section
                 ui.bottom(|ui| {
                     ui.separator();
-                    ui.space(8.0);
-                    let dot_color = if self.state.api_online {
-                        VANE_STATUS_OK
-                    } else {
-                        VANE_STATUS_WARN
-                    };
-                    let conn_label = if self.state.api_online {
-                        match self.state.origin_rtt_ms {
-                            Some(ms) => format!("Online · {ms} ms"),
-                            None => "Online".to_owned(),
-                        }
-                    } else {
-                        "Offline · Solo Ready".to_owned()
-                    };
-                    ui.horizontal(|ui| {
-                        let r = ui.allocate(vec2(10.0, 14.0));
-                        ui.painter().fill(
-                            Rect::from_min_size(vec2(r.min.x, r.center().y - 3.5), vec2(7.0, 7.0)),
-                            Corner::Capsule,
-                            dot_color,
-                        );
-                        ui.caption(&conn_label);
-                    });
-                    ui.space(8.0);
+                    ui.space(10.0);
                     if let Some(session) = self.state.session.clone() {
-                        ui.card(|ui| {
-                            ui.horizontal(|ui| {
-                                ui.styled_text(
-                                    &format!("@{}", session.username),
-                                    TextStyle::new(13.0).weight(Weight::Semibold),
-                                    VANE_TEXT_PRIMARY,
-                                );
-                                ui.spacer();
-                                if ui.button("Out").clicked() {
-                                    self.state.sign_out();
-                                }
-                            });
-                            ui.caption("Ed25519 Session Active");
+                        ui.horizontal_centered(|ui| {
+                            ui.styled_text(
+                                &format!("@{}", session.username),
+                                TextStyle::new(13.5).weight(Weight::Semibold),
+                                VANE_TEXT_PRIMARY,
+                            );
+                            ui.spacer();
+                            if ui.button("Sign Out").clicked() {
+                                self.state.sign_out();
+                            }
                         });
                     } else if ui.prominent_button("Sign In").clicked() {
                         self.state.auth_modal_open = true;
@@ -206,13 +154,13 @@ impl App for VaneClientHubApp {
                 });
             });
 
-        // 4. Floating Liquid Glass Top Utility Bar
+        // 4. Clean Top Search Bar (material selector lives strictly in Settings)
         Panel::new("vane_hub_topbar", topbar_rect)
             .corner(Corner::Radius(20.0))
-            .padding(10.0)
+            .padding(9.0)
             .show(ctx, |ui| {
                 ui.horizontal_centered(|ui| {
-                    let search_w = (main_w * 0.34).clamp(180.0, 360.0);
+                    let search_w = (main_w * 0.42).clamp(200.0, 420.0);
                     ui.add(
                         TextEdit::new(&mut self.state.search_query)
                             .search()
@@ -220,37 +168,13 @@ impl App for VaneClientHubApp {
                             .width(search_w),
                     );
                     if let Some(toast) = self.state.status_toast.clone() {
-                        ui.space(10.0);
+                        ui.spacer();
                         ui.caption(&toast);
-                    }
-                    ui.spacer();
-
-                    // Instant Togglable Surface Mode Switch (persisted to ui_prefs.json)
-                    let mut mode_idx = match self.state.surface_cfg.effective_mode() {
-                        GlassSurfaceMode::LiquidGlass => 0,
-                        GlassSurfaceMode::Frosted => 1,
-                        GlassSurfaceMode::CrispSolid => 2,
-                    };
-                    if ui
-                        .segmented(&mut mode_idx, &["Glass", "Frosted", "Solid"])
-                        .changed()
-                    {
-                        self.state.surface_cfg.mode = match mode_idx {
-                            1 => GlassSurfaceMode::Frosted,
-                            2 => GlassSurfaceMode::CrispSolid,
-                            _ => GlassSurfaceMode::LiquidGlass,
-                        };
-                        self.state.surface_cfg.reduce_transparency_override = false;
-                        self.state.persist_surface_prefs();
-                    }
-                    ui.space(6.0);
-                    if ui.icon_button(Icon::Plus).clicked() {
-                        self.state.host_modal_open = true;
                     }
                 });
             });
 
-        // 5. Main Scrollable Stage
+        // 5. Scrollable Stage
         region(ctx, "vane_hub_stage", stage_rect, |ui| {
             ScrollArea::new()
                 .id("vane_hub_scroll")
@@ -287,7 +211,7 @@ impl App for VaneClientHubApp {
                 });
         });
 
-        // 6. Modals (Sign-In / Create Account & Host for Friends)
+        // 6. Modals
         views::auth_modal::render_auth_modal(ctx, &mut self.state);
         views::host_modal::render_host_modal(ctx, &mut self.state);
     }

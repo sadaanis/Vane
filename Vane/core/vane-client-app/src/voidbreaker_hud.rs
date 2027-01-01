@@ -1007,7 +1007,7 @@ pub fn render_voidbreaker_hud(
                                 arena.plasma_intensity * 100.0
                             )
                         } else if arena.terrain_collider_active {
-                            format!("{} · OXIJOLT 4KM", arena.entry_stage.label())
+                            format!("{} · Surface", arena.entry_stage.label())
                         } else {
                             arena.entry_stage.label().to_owned()
                         };
@@ -1275,7 +1275,6 @@ pub fn render_voidbreaker_hud(
                             .size(10.0)
                             .color(COLOR_TEXT_MUTED),
                         );
-                        ui.label(muted("[O] Build · [I] Weather · [Y] Scan").size(9.5));
                     });
                 });
         }
@@ -1339,24 +1338,6 @@ pub fn render_voidbreaker_hud(
                                     .color(COLOR_ACCENT_HOVER),
                             );
                             ui.label(muted(au.active_subtitle).size(10.5));
-                            ui.label(
-                                mono_metric(format!(
-                                    "{} · MUSIC -6.0 dB · VISEME [{}]",
-                                    au.active_dsp_bus.label(),
-                                    au.active_viseme
-                                ))
-                                .size(9.5)
-                                .color(COLOR_STATUS_OK),
-                            );
-                            ui.label(
-                                mono_metric(format!(
-                                    "ADAPTIVE 4-STEM · BAR #{} · {}",
-                                    au.music.bar_index,
-                                    au.music.active_tier.label()
-                                ))
-                                .size(9.5)
-                                .color(COLOR_TEXT_MUTED),
-                            );
                         });
                     });
                 });

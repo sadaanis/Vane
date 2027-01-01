@@ -1,6 +1,6 @@
 [package]
 name = "vane-glass-wgpu"
-description = "Unified custom wgpu 30 Apple-style Liquid Glass engine (liquid-rust 0.2.6 Bevy 0.20 RenderApp pass + shared togglable GlassSurfaceConfig)."
+description = "Unified custom wgpu 30 Apple-style Liquid Glass engine (ported MIT egui-glass WGSL refraction & 13-tap mip-blur pass inside Bevy 0.20 + shared AccentTheme & StatsHudMode config)."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -13,7 +13,7 @@ publish = false
 default = ["bevy-render"]
 bevy-render = [
     "dep:bevy",
-    "dep:liquid-rust",
+    "dep:bytemuck",
     "dep:wgpu",
 ]
 
@@ -23,7 +23,7 @@ bevy = { workspace = true, optional = true, features = [
     "bevy_core_pipeline",
     "bevy_render",
 ] }
-liquid-rust = { workspace = true, optional = true }
+bytemuck = { version = "1", features = ["derive"], optional = true }
 serde.workspace = true
 serde_json.workspace = true
 wgpu = { workspace = true, optional = true }

@@ -36,8 +36,7 @@ impl Default for ModelerPanelState {
             sdf_radius: 1.15,
             last_triangles: 0,
             last_sdf_lods: Vec::new(),
-            status: "Ready — click Apply CSG or Sculpt SDF to rebuild the live 3D viewport mesh."
-                .to_owned(),
+            status: "Idle".to_owned(),
         }
     }
 }

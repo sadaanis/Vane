@@ -42,7 +42,7 @@ impl Default for ShadingAudioPanelState {
             foley_pitch_hz: 220.0,
             music_tension: 0.35,
             music_intensity: 0.45,
-            gi_status: "Ready — click Validate GI Baker Shaders or Bake Lightmap.".to_owned(),
+            gi_status: "Idle".to_owned(),
         }
     }
 }

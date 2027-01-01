@@ -42,7 +42,7 @@ use bevy_egui::{EguiContexts, EguiPlugin, EguiPrimaryContextPass, egui};
 use egui_dock::{DockArea, TabViewer};
 use thiserror::Error;
 use vane_glass_wgpu::{
-    GlassRegionSpec, GlassSurfaceConfig, GlassSurfaceMode, VaneGlassRenderPlugin,
+    AccentTheme, GlassRegionSpec, GlassSurfaceConfig, GlassSurfaceMode, VaneGlassRenderPlugin,
     VaneGlassRenderSystems, VaneGlassSurfaceQueue,
 };
 use vane_traits::WasmHostError;
@@ -146,10 +146,14 @@ pub struct StudioCliConfig {
     pub workspace: Option<StudioWorkspacePreset>,
     /// Optional initial glass rendering override (`--glass glass|frosted|solid`).
     pub glass_mode: Option<GlassSurfaceMode>,
+    /// Optional initial color theme override (`--theme slate|cobalt|amber|crimson|violet|jade`).
+    pub accent_theme: Option<AccentTheme>,
+    /// Open the Appearance & Theme popover on startup (`--open-settings`).
+    pub open_settings: bool,
 }
 
 /// Parses standard Studio CLI flags (`--project <dir>`, `--headless-smoke`, `--workspace <name>`,
-/// `--glass <glass|frosted|solid>`).
+/// `--glass <glass|solid>`, `--theme <name>`, `--open-settings`).
 pub fn parse_studio_cli_args<I>(args: I) -> StudioCliConfig
 where
     I: IntoIterator<Item = String>,
@@ -171,13 +175,21 @@ where
             "--glass" => {
                 if let Some(mode) = iter.next() {
                     cfg.glass_mode = match mode.trim().to_ascii_lowercase().as_str() {
-                        "glass" | "liquid" | "liquidglass" => Some(GlassSurfaceMode::LiquidGlass),
+                        "glass" | "liquid" | "liquidglass" | "on" => {
+                            Some(GlassSurfaceMode::LiquidGlass)
+                        }
                         "frosted" | "frost" => Some(GlassSurfaceMode::Frosted),
                         "solid" | "crispsolid" | "off" => Some(GlassSurfaceMode::CrispSolid),
                         _ => None,
                     };
                 }
             }
+            "--theme" => {
+                if let Some(name) = iter.next() {
+                    cfg.accent_theme = AccentTheme::from_slug(&name);
+                }
+            }
+            "--open-settings" => cfg.open_settings = true,
             "--headless-smoke" => cfg.headless_smoke = true,
             _ => {}
         }
@@ -274,6 +286,8 @@ struct StudioDockViewer<'a> {
     deploy_eco: &'a mut panels::deploy_ecosystem_panel::DeployEcosystemPanelState,
     ctrl_tools: &'a mut ControllerDevToolsState,
     bridge: &'a mut StudioSceneBridge,
+    glass_cfg: &'a GlassSurfaceConfig,
+    floating_glass_rects: &'a mut Vec<(u64, egui::Rect, f32)>,
 }
 
 impl TabViewer for StudioDockViewer<'_> {
@@ -297,7 +311,10 @@ impl TabViewer for StudioDockViewer<'_> {
             StudioTab::Viewport => {
                 let r = ui.max_rect();
                 self.bridge.viewport_rect_pts = Some([r.left(), r.top(), r.width(), r.height()]);
-                viewport::render_viewport_ui(ui, self.viewport);
+                let (top_pill, bottom_pill) =
+                    viewport::render_viewport_ui(ui, self.viewport, self.glass_cfg);
+                self.floating_glass_rects.push((1, top_pill, 12.0));
+                self.floating_glass_rects.push((2, bottom_pill, 10.0));
             }
             StudioTab::Inspector => inspector::render_inspector_ui(
                 ui,
@@ -421,18 +438,59 @@ struct StudioAuthoringPanels<'w> {
 }
 
 const OMNI_COMMANDS: &[&str] = &[
-    "Workspace: Layout",
-    "Workspace: Modeling",
-    "Workspace: Terrain",
+    "Workspace: Scene",
+    "Workspace: Model",
+    "Workspace: World",
+    "Workspace: Look & Audio",
+    "Workspace: Code & Net",
     "Workspace: Animation",
-    "Workspace: Shading & Audio",
-    "Workspace: Scripting (VaneBit + Snarl)",
-    "Workspace: Multiplayer & X-Ray",
-    "Workspace: Deploy & Migrate",
-    "Toggle Glass / Frosted / Solid",
+    "Workspace: Multiplayer Lab",
+    "Workspace: Deploy",
+    "Toggle Liquid Glass",
     "Toggle Floor Grid",
     "Open Publish Wizard",
+    "Appearance & Theme",
 ];
+
+fn decode_logo_texture(ctx: &egui::Context) -> Option<egui::TextureHandle> {
+    let mut decoder = png::Decoder::new(std::io::Cursor::new(vane_branding::VANTAGE_LOGO_PNG));
+    decoder.set_transformations(png::Transformations::EXPAND | png::Transformations::STRIP_16);
+    let mut reader = decoder.read_info().ok()?;
+    let buf_size = reader.output_buffer_size()?;
+    let mut buf = vec![0_u8; buf_size];
+    let info = reader.next_frame(&mut buf).ok()?;
+    let raw = &buf[..info.buffer_size()];
+    let rgba = match info.color_type {
+        png::ColorType::Rgba => raw.to_vec(),
+        png::ColorType::Rgb => {
+            let mut out = Vec::with_capacity(raw.len() / 3 * 4);
+            for &[r, g, b] in raw.as_chunks::<3>().0 {
+                out.extend_from_slice(&[r, g, b, 255]);
+            }
+            out
+        }
+        png::ColorType::GrayscaleAlpha => {
+            let mut out = Vec::with_capacity(raw.len() * 2);
+            for &[l, a] in raw.as_chunks::<2>().0 {
+                out.extend_from_slice(&[l, l, l, a]);
+            }
+            out
+        }
+        png::ColorType::Grayscale => {
+            let mut out = Vec::with_capacity(raw.len() * 4);
+            for &g in raw {
+                out.extend_from_slice(&[g, g, g, 255]);
+            }
+            out
+        }
+        png::ColorType::Indexed => return None,
+    };
+    let image = egui::ColorImage::from_rgba_unmultiplied(
+        [info.width as usize, info.height as usize],
+        &rgba,
+    );
+    Some(ctx.load_texture("vantage_logo_white", image, egui::TextureOptions::LINEAR))
+}
 
 fn render_omni_bar_modal(
     ctx: &egui::Context,
@@ -440,77 +498,87 @@ fn render_omni_bar_modal(
     layout: &mut StudioLayoutState,
     glass_cfg: &mut GlassSurfaceConfig,
     bridge: &mut StudioSceneBridge,
-) {
+) -> Option<egui::Rect> {
     if ctx.input(|i| i.modifiers.command && i.key_pressed(egui::Key::K)) {
         bar.omni_bar_open = !bar.omni_bar_open;
     }
     if ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
         bar.omni_bar_open = false;
+        bar.settings_popover_open = false;
     }
     if !bar.omni_bar_open {
-        return;
+        return None;
     }
 
-    egui::Window::new("Intent Omni-Bar (Ctrl+K)")
+    let active_mode = glass_cfg.effective_mode();
+    let mut painted_rect = None;
+    let resp = egui::Window::new("Command Palette")
+        .title_bar(false)
         .collapsible(false)
         .resizable(false)
-        .anchor(egui::Align2::CENTER_TOP, egui::vec2(0.0, 72.0))
-        .fixed_size(egui::vec2(460.0, 310.0))
+        .frame(
+            tokens::transparent_glass_frame(active_mode, 14)
+                .corner_radius(egui::CornerRadius::same(16)),
+        )
+        .anchor(egui::Align2::CENTER_TOP, egui::vec2(0.0, 68.0))
+        .fixed_size(egui::vec2(440.0, 290.0))
         .show(ctx, |ui| {
             ui.add(
                 egui::TextEdit::singleline(&mut bar.omni_query)
-                    .hint_text("Type a workspace, action, or tool…")
+                    .hint_text("Type a command or workspace…")
                     .desired_width(f32::INFINITY),
             );
+            ui.add_space(6.0);
             ui.separator();
             let ranked = vane_feel::rank_omni_commands(&bar.omni_query, OMNI_COMMANDS);
             egui::ScrollArea::vertical().show(ui, |ui| {
                 for cmd in ranked {
                     if ui.selectable_label(false, cmd).clicked() {
                         match cmd {
-                            "Workspace: Layout" => {
+                            "Workspace: Scene" => {
                                 *layout =
                                     StudioLayoutState::from_preset(StudioWorkspacePreset::Layout);
                             }
-                            "Workspace: Modeling" => {
+                            "Workspace: Model" => {
                                 *layout =
                                     StudioLayoutState::from_preset(StudioWorkspacePreset::Modeling);
                             }
-                            "Workspace: Terrain" => {
+                            "Workspace: World" => {
                                 *layout =
                                     StudioLayoutState::from_preset(StudioWorkspacePreset::Terrain);
+                            }
+                            "Workspace: Look & Audio" => {
+                                *layout = StudioLayoutState::from_preset(
+                                    StudioWorkspacePreset::ShadingAudio,
+                                );
+                            }
+                            "Workspace: Code & Net" => {
+                                *layout = StudioLayoutState::from_preset(
+                                    StudioWorkspacePreset::Scripting,
+                                );
                             }
                             "Workspace: Animation" => {
                                 *layout = StudioLayoutState::from_preset(
                                     StudioWorkspacePreset::Animation,
                                 );
                             }
-                            "Workspace: Shading & Audio" => {
-                                *layout = StudioLayoutState::from_preset(
-                                    StudioWorkspacePreset::ShadingAudio,
-                                );
-                            }
-                            "Workspace: Scripting (VaneBit + Snarl)" => {
-                                *layout = StudioLayoutState::from_preset(
-                                    StudioWorkspacePreset::Scripting,
-                                );
-                            }
-                            "Workspace: Multiplayer & X-Ray" => {
+                            "Workspace: Multiplayer Lab" => {
                                 *layout = StudioLayoutState::from_preset(
                                     StudioWorkspacePreset::MultiplayerLab,
                                 );
                             }
-                            "Workspace: Deploy & Migrate" => {
+                            "Workspace: Deploy" => {
                                 *layout =
                                     StudioLayoutState::from_preset(StudioWorkspacePreset::Deploy);
                             }
-                            "Toggle Glass / Frosted / Solid" => {
-                                glass_cfg.mode = glass_cfg.mode.cycle_next();
-                                glass_cfg.reduce_transparency_override = false;
+                            "Toggle Liquid Glass" => {
+                                let next = !glass_cfg.is_glass_enabled();
+                                glass_cfg.set_glass_enabled(next);
                                 let _ = glass_cfg.save();
                             }
                             "Toggle Floor Grid" => bridge.show_grid = !bridge.show_grid,
                             "Open Publish Wizard" => bar.open_publish_wizard = true,
+                            "Appearance & Theme" => bar.settings_popover_open = true,
                             _ => {}
                         }
                         bar.omni_bar_open = false;
@@ -519,21 +587,181 @@ fn render_omni_bar_modal(
                 }
             });
         });
+    if let Some(inner) = resp {
+        painted_rect = Some(inner.response.rect);
+    }
+    painted_rect
+}
+
+#[expect(
+    clippy::too_many_lines,
+    reason = "Floating Appearance popover with Liquid Glass toggle, 6 Color Themes, and GI mode selector"
+)]
+fn render_settings_popover(
+    ctx: &egui::Context,
+    bar: &mut StudioCommandBarState,
+    glass_cfg: &mut GlassSurfaceConfig,
+) -> Option<egui::Rect> {
+    if !bar.settings_popover_open {
+        return None;
+    }
+
+    let accent = tokens::accent_color(glass_cfg.accent_theme);
+    let on_accent = tokens::on_accent_color(glass_cfg.accent_theme);
+
+    let popover_frame = egui::Frame::NONE
+        .fill(egui::Color32::from_rgb(19, 24, 33))
+        .stroke(egui::Stroke::new(
+            1.0,
+            egui::Color32::from_rgba_unmultiplied(255, 255, 255, 42),
+        ))
+        .corner_radius(egui::CornerRadius::same(14))
+        .shadow(egui::Shadow {
+            offset: [0, 8],
+            blur: 24,
+            spread: 0,
+            color: egui::Color32::from_black_alpha(150),
+        })
+        .inner_margin(egui::Margin::same(14));
+
+    let resp = egui::Window::new("Appearance")
+        .title_bar(false)
+        .collapsible(false)
+        .resizable(false)
+        .frame(popover_frame)
+        .anchor(egui::Align2::RIGHT_TOP, egui::vec2(-14.0, 50.0))
+        .fixed_size(egui::vec2(268.0, 212.0))
+        .show(ctx, |ui| {
+            ui.horizontal(|ui| {
+                ui.label(
+                    egui::RichText::new("Appearance")
+                        .strong()
+                        .size(14.0)
+                        .color(tokens::COLOR_TEXT_PRIMARY),
+                );
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    if ui.small_button("×").clicked() {
+                        bar.settings_popover_open = false;
+                    }
+                });
+            });
+            ui.add_space(6.0);
+            ui.separator();
+            ui.add_space(6.0);
+
+            let mut glass_on = glass_cfg.is_glass_enabled();
+            if ui.checkbox(&mut glass_on, "Liquid Glass").changed() {
+                glass_cfg.set_glass_enabled(glass_on);
+                let _ = glass_cfg.save();
+            }
+
+            ui.add_space(8.0);
+            ui.label(
+                egui::RichText::new("Color Theme")
+                    .size(12.0)
+                    .color(tokens::COLOR_TEXT_MUTED),
+            );
+            ui.add_space(4.0);
+            egui::Grid::new("vantage_theme_grid")
+                .spacing(egui::vec2(6.0, 6.0))
+                .show(ui, |ui| {
+                    for (idx, theme) in AccentTheme::ALL.iter().copied().enumerate() {
+                        let selected = glass_cfg.accent_theme == theme;
+                        let swatch = tokens::accent_color(theme);
+                        let (rect, resp) =
+                            ui.allocate_exact_size(egui::vec2(80.0, 28.0), egui::Sense::click());
+                        let p = ui.painter();
+                        p.rect_filled(
+                            rect,
+                            egui::CornerRadius::same(8),
+                            if selected {
+                                accent
+                            } else if resp.hovered() {
+                                egui::Color32::from_rgba_unmultiplied(255, 255, 255, 24)
+                            } else {
+                                egui::Color32::from_rgba_unmultiplied(255, 255, 255, 12)
+                            },
+                        );
+                        p.rect_stroke(
+                            rect,
+                            egui::CornerRadius::same(8),
+                            egui::Stroke::new(
+                                1.0,
+                                if selected {
+                                    accent
+                                } else {
+                                    egui::Color32::from_rgba_unmultiplied(255, 255, 255, 24)
+                                },
+                            ),
+                            egui::StrokeKind::Inside,
+                        );
+                        p.circle_filled(
+                            egui::pos2(rect.left() + 12.0, rect.center().y),
+                            4.5,
+                            if selected { on_accent } else { swatch },
+                        );
+                        p.text(
+                            egui::pos2(rect.left() + 22.0, rect.center().y),
+                            egui::Align2::LEFT_CENTER,
+                            theme.label(),
+                            egui::FontId::proportional(11.5),
+                            if selected {
+                                on_accent
+                            } else {
+                                tokens::COLOR_TEXT_PRIMARY
+                            },
+                        );
+                        if resp.clicked() {
+                            glass_cfg.accent_theme = theme;
+                            let _ = glass_cfg.save();
+                        }
+                        if (idx + 1) % 3 == 0 {
+                            ui.end_row();
+                        }
+                    }
+                });
+
+            ui.add_space(8.0);
+            ui.label(
+                egui::RichText::new("GI Mode")
+                    .size(12.0)
+                    .color(tokens::COLOR_TEXT_MUTED),
+            );
+            ui.horizontal(|ui| {
+                for (label, tier) in [
+                    ("Baked", vane_render::GiTier::Tier1Baked),
+                    ("Voxel 2A", vane_render::GiTier::Tier2VoxelGiModeA),
+                    ("Voxel 2B", vane_render::GiTier::Tier2VoxelGiModeB),
+                ] {
+                    ui.selectable_value(&mut bar.gi_tier, tier, label);
+                }
+            });
+        });
+
+    resp.map(|inner| inner.response.rect)
 }
 
 fn studio_ui_system(
     mut contexts: EguiContexts,
     mut panels: StudioUiPanels,
     mut authoring: StudioAuthoringPanels,
+    mut logo_handle: Local<Option<egui::TextureHandle>>,
 ) {
     let Ok(ctx) = contexts.ctx_mut() else {
         return;
     };
-    let active_mode = panels.glass_cfg.effective_mode();
-    tokens::apply_vane_theme_with_mode(ctx, active_mode);
+    if logo_handle.is_none() {
+        *logo_handle = decode_logo_texture(ctx);
+    }
+    let logo_id = logo_handle.as_ref().map(egui::TextureHandle::id);
+
+    tokens::apply_vane_theme_config(ctx, &panels.glass_cfg);
     panels.glass_queue.begin_frame(ctx.pixels_per_point());
 
-    let dock_style = studio_dock_style_for_mode(ctx.global_style().as_ref(), active_mode);
+    let dock_style = layout::studio_dock_style_for_theme(
+        ctx.global_style().as_ref(),
+        panels.glass_cfg.accent_theme,
+    );
     let mut viewport_ui = egui::Ui::new(
         ctx.clone(),
         egui::Id::new("vane_vantage_studio_viewport"),
@@ -542,25 +770,17 @@ fn studio_ui_system(
             .max_rect(ctx.viewport_rect()),
     );
 
-    let bar_rect = command_bar::render_command_bar(
+    // Solid top command bar (NOT pushed to GPU glass queue — docked IDE chrome stays sharp solid).
+    let _bar_rect = command_bar::render_command_bar(
         &mut viewport_ui,
         &mut panels.bar,
         &mut panels.layout,
-        &mut panels.glass_cfg,
+        &panels.glass_cfg,
+        logo_id,
     );
-    panels.glass_queue.push(GlassRegionSpec::panel(
-        1,
-        [
-            bar_rect.left(),
-            bar_rect.top(),
-            bar_rect.width(),
-            bar_rect.height(),
-        ],
-        0.0,
-        2,
-    ));
 
     panels.bridge.viewport_rect_pts = None;
+    let mut floating_glass_rects: Vec<(u64, egui::Rect, f32)> = Vec::new();
 
     let mut viewer = StudioDockViewer {
         hierarchy: &mut panels.hierarchy,
@@ -587,6 +807,8 @@ fn studio_ui_system(
         deploy_eco: &mut authoring.deploy_eco,
         ctrl_tools: &mut authoring.ctrl_tools,
         bridge: &mut panels.bridge,
+        glass_cfg: &panels.glass_cfg,
+        floating_glass_rects: &mut floating_glass_rects,
     };
 
     egui::CentralPanel::default()
@@ -597,40 +819,36 @@ fn studio_ui_system(
                 .show_inside(ui, &mut viewer);
         });
 
-    // Queue non-Viewport docked panel rects for `liquid-rust` GPU glass refraction underneath.
-    let mut next_id: u64 = 10;
-    for surface in panels.layout.dock_state.iter_surfaces() {
-        if let Some(tree) = surface.node_tree() {
-            for node in tree.iter() {
-                if let egui_dock::Node::Leaf(leaf) = node {
-                    let active_tab = leaf.tabs().get(leaf.active.0);
-                    if !matches!(
-                        active_tab,
-                        Some(StudioTab::Viewport | StudioTab::NodeScript)
-                    ) {
-                        let r = leaf.viewport;
-                        if r.width() > 20.0 && r.height() > 20.0 {
-                            panels.glass_queue.push(GlassRegionSpec::panel(
-                                next_id,
-                                [r.left(), r.top(), r.width(), r.height()],
-                                10.0,
-                                1,
-                            ));
-                            next_id += 1;
-                        }
-                    }
-                }
-            }
+    // Queue ONLY floating chrome over the live 3D viewport (never docked solid panels).
+    for (id, r, radius) in floating_glass_rects {
+        if r.width() > 20.0 && r.height() > 14.0 {
+            panels.glass_queue.push(GlassRegionSpec::panel(
+                id,
+                [r.left(), r.top(), r.width(), r.height()],
+                radius,
+                1,
+            ));
         }
     }
 
-    render_omni_bar_modal(
+    if let Some(r) = render_omni_bar_modal(
         ctx,
         &mut panels.bar,
         &mut panels.layout,
         &mut panels.glass_cfg,
         &mut panels.bridge,
-    );
+    ) {
+        panels.glass_queue.push(GlassRegionSpec::panel(
+            3,
+            [r.left(), r.top(), r.width(), r.height()],
+            16.0,
+            2,
+        ));
+    }
+
+    // Appearance popover sits over the solid opaque Inspector dock, so it uses an elevated solid
+    // card with drop shadow (zero text bleed-through!).
+    let _ = render_settings_popover(ctx, &mut panels.bar, &mut panels.glass_cfg);
 }
 
 /// Runs Vane VANTAGE natively:
@@ -645,6 +863,9 @@ pub fn run_vane_studio(cfg: &StudioCliConfig) -> Result<(), StudioError> {
     if let Some(override_mode) = cfg.glass_mode {
         glass_cfg.mode = override_mode;
         glass_cfg.reduce_transparency_override = false;
+    }
+    if let Some(override_theme) = cfg.accent_theme {
+        glass_cfg.accent_theme = override_theme;
     }
 
     let mut app = App::new();
@@ -677,6 +898,11 @@ pub fn run_vane_studio(cfg: &StudioCliConfig) -> Result<(), StudioError> {
     }
 
     app.insert_resource(glass_cfg);
+    if cfg.open_settings
+        && let Some(mut bar) = app.world_mut().get_resource_mut::<StudioCommandBarState>()
+    {
+        bar.settings_popover_open = true;
+    }
     if let Some(preset) = cfg.workspace {
         app.insert_resource(StudioLayoutState::from_preset(preset));
     }

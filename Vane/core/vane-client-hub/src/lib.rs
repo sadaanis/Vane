@@ -12,7 +12,7 @@ pub mod views;
 
 pub use app::VaneClientHubApp;
 pub use state::{HubConfig, HubNavTab, HubSettingsCategory, HubState};
-pub use vane_glass_wgpu::GlassSurfaceMode;
+pub use vane_glass_wgpu::{AccentTheme, GlassSurfaceMode};
 
 use rust_glass::prelude::*;
 

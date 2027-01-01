@@ -55,7 +55,7 @@ pub fn render_quarantine_modal(ctx: &egui::Context, state: &mut QuarantineModalS
                 });
                 ui.add_space(6.0);
                 ui.label(muted(
-                    "Project Vane caught a GPU driver reset (wgpu::DeviceLost), safely exited the match, and quarantined the offending shader locally.",
+                    "Vane caught a GPU driver reset (wgpu::DeviceLost), safely exited the match, and quarantined the offending shader locally.",
                 ));
                 ui.add_space(8.0);
                 ui.label(mono_metric(format!(

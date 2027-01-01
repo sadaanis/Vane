@@ -49,16 +49,13 @@ pub enum StudioWorkspacePreset {
 }
 
 impl StudioWorkspacePreset {
-    /// Canonical 8 Blender-style top-bar workspaces.
-    pub const ALL_WORKSPACES: [Self; 8] = [
+    /// Streamlined 5 top-bar authoring workspaces.
+    pub const ALL_WORKSPACES: [Self; 5] = [
         Self::Layout,
         Self::Modeling,
         Self::Terrain,
-        Self::Animation,
         Self::ShadingAudio,
         Self::Scripting,
-        Self::MultiplayerLab,
-        Self::Deploy,
     ];
 
     /// Short display label rendered in the top workspace switcher strip.
@@ -66,12 +63,12 @@ impl StudioWorkspacePreset {
     pub const fn label(self) -> &'static str {
         match self {
             Self::Creator => "Creator",
-            Self::ProAaa | Self::Layout => "Layout",
-            Self::Modeling => "Modeling",
-            Self::Terrain => "Terrain",
+            Self::ProAaa | Self::Layout => "Scene",
+            Self::Modeling => "Model",
+            Self::Terrain => "World",
             Self::Animation => "Anim",
-            Self::ShadingAudio | Self::ShaderGrading => "Shading",
-            Self::Scripting => "Script",
+            Self::ShadingAudio | Self::ShaderGrading => "Look & Audio",
+            Self::Scripting => "Code & Net",
             Self::MultiplayerLab => "Net Lab",
             Self::Deploy => "Deploy",
         }
@@ -303,7 +300,12 @@ impl StudioLayoutState {
                 ]
             }
             StudioWorkspacePreset::Scripting => {
-                vec![StudioTab::Console, StudioTab::Assets, StudioTab::McpAudit]
+                vec![
+                    StudioTab::Console,
+                    StudioTab::MultiplayerLab,
+                    StudioTab::Assets,
+                    StudioTab::McpAudit,
+                ]
             }
             StudioWorkspacePreset::MultiplayerLab => {
                 vec![
@@ -392,34 +394,27 @@ pub fn studio_dock_style(egui_style: &egui::Style) -> Style {
     studio_dock_style_for_mode(egui_style, GlassSurfaceMode::CrispSolid)
 }
 
-/// Builds an `egui_dock::Style` adapted for `LiquidGlass`, `Frosted`, or `CrispSolid` mode.
-/// Tab body background is left transparent when GPU glass is active so `VaneGlassRenderPlugin`
-/// refracts live 3D content cleanly under docked panels while `Viewport` stays crystal clear.
-pub fn studio_dock_style_for_mode(egui_style: &egui::Style, mode: GlassSurfaceMode) -> Style {
+/// Builds a crisp opaque solid `egui_dock::Style` for docked IDE panels using the active accent.
+/// Docked panels stay high-contrast solid even when Liquid Glass is ON — only floating viewport
+/// chrome (toolbar pills, command palette, theme popover) uses GPU refraction.
+pub fn studio_dock_style_for_mode(egui_style: &egui::Style, _mode: GlassSurfaceMode) -> Style {
+    studio_dock_style_for_theme(egui_style, vane_glass_wgpu::AccentTheme::Slate)
+}
+
+/// Builds a crisp opaque solid `egui_dock::Style` tinted with `theme`.
+pub fn studio_dock_style_for_theme(
+    egui_style: &egui::Style,
+    theme: vane_glass_wgpu::AccentTheme,
+) -> Style {
     let mut style = Style::from_egui(egui_style);
-    let (bar_bg, tab_active, tab_inactive, body_bg, border) = match mode {
-        GlassSurfaceMode::LiquidGlass => (
-            egui::Color32::from_rgba_unmultiplied(11, 16, 24, 206),
-            egui::Color32::from_rgba_unmultiplied(24, 35, 50, 228),
-            egui::Color32::from_rgba_unmultiplied(9, 13, 20, 182),
-            egui::Color32::from_rgba_unmultiplied(10, 15, 23, 196),
-            egui::Color32::from_rgba_unmultiplied(255, 255, 255, 34),
-        ),
-        GlassSurfaceMode::Frosted => (
-            egui::Color32::from_rgba_unmultiplied(14, 19, 28, 212),
-            egui::Color32::from_rgba_unmultiplied(26, 35, 48, 226),
-            egui::Color32::from_rgba_unmultiplied(11, 15, 22, 196),
-            egui::Color32::from_rgba_unmultiplied(14, 19, 28, 206),
-            egui::Color32::from_rgba_unmultiplied(255, 255, 255, 20),
-        ),
-        GlassSurfaceMode::CrispSolid => (
-            tokens::COLOR_BG_SURFACE,
-            tokens::COLOR_BG_ELEVATED,
-            tokens::COLOR_BG_CANVAS,
-            tokens::COLOR_BG_SURFACE,
-            tokens::COLOR_BORDER_SUBTLE,
-        ),
-    };
+    let accent = tokens::accent_color(theme);
+    let accent_h = tokens::accent_hover(theme);
+    let bar_bg = egui::Color32::from_rgb(17, 21, 28);
+    let tab_active = egui::Color32::from_rgb(24, 30, 40);
+    let tab_inactive = egui::Color32::from_rgb(14, 17, 23);
+    let body_bg = egui::Color32::from_rgb(20, 25, 34);
+    let border = egui::Color32::from_rgb(36, 43, 56);
+
     style.main_surface_border_stroke = egui::Stroke::new(1.0, border);
     style.tab_bar.bg_fill = bar_bg;
     style.tab_bar.hline_color = border;
@@ -428,10 +423,10 @@ pub fn studio_dock_style_for_mode(egui_style: &egui::Style, mode: GlassSurfaceMo
     style.tab.inactive.bg_fill = tab_inactive;
     style.tab.inactive.text_color = tokens::COLOR_TEXT_MUTED;
     style.tab.focused.bg_fill = tab_active;
-    style.tab.focused.text_color = tokens::COLOR_ACCENT_PRIMARY;
+    style.tab.focused.text_color = accent;
     style.tab.tab_body.bg_fill = body_bg;
     style.separator.color_idle = border;
-    style.separator.color_hovered = tokens::COLOR_ACCENT_PRIMARY;
-    style.separator.color_dragged = tokens::COLOR_ACCENT_HOVER;
+    style.separator.color_hovered = accent;
+    style.separator.color_dragged = accent_h;
     style
 }

@@ -6,7 +6,7 @@ use vane_branding::tokens::{
     RADIUS_CARD_PX, RADIUS_CONTROL_PX, RADIUS_STUDIO_DENSE_PX, Rgb8, STATUS_ERR, STATUS_OK,
     STATUS_WARN, TEXT_MUTED, TEXT_PRIMARY,
 };
-use vane_glass_wgpu::GlassSurfaceMode;
+use vane_glass_wgpu::{AccentTheme, GlassSurfaceConfig, GlassSurfaceMode};
 
 /// Converts an 8-bit [`Rgb8`] brand token into an opaque [`egui::Color32`].
 pub const fn rgb(c: Rgb8) -> Color32 {
@@ -79,25 +79,50 @@ pub fn vane_visuals() -> Visuals {
     vane_visuals_for_mode(GlassSurfaceMode::CrispSolid)
 }
 
+/// Returns the primary [`Color32`] accent for the selected [`AccentTheme`].
+#[must_use]
+pub const fn accent_color(theme: AccentTheme) -> Color32 {
+    let [r, g, b] = theme.primary_rgb();
+    Color32::from_rgb(r, g, b)
+}
+
+/// Returns the hover/bright [`Color32`] accent for the selected [`AccentTheme`].
+#[must_use]
+pub const fn accent_hover(theme: AccentTheme) -> Color32 {
+    let [r, g, b] = theme.hover_rgb();
+    Color32::from_rgb(r, g, b)
+}
+
+/// Returns the crisp foreground label color with strong contrast on top of `theme`.
+#[must_use]
+pub const fn on_accent_color(theme: AccentTheme) -> Color32 {
+    if theme.uses_dark_on_accent() {
+        Color32::from_rgb(10, 13, 18)
+    } else {
+        Color32::WHITE
+    }
+}
+
 /// Builds Project Vane visuals adapted for `LiquidGlass`, `Frosted`, or `CrispSolid` mode.
 pub fn vane_visuals_for_mode(mode: GlassSurfaceMode) -> Visuals {
+    vane_visuals_for_theme(mode, AccentTheme::Jade)
+}
+
+/// Builds `egui` visuals adapted for both surface mode and user-selected [`AccentTheme`].
+pub fn vane_visuals_for_theme(mode: GlassSurfaceMode, theme: AccentTheme) -> Visuals {
     let mut v = Visuals::dark();
+    let acc = accent_color(theme);
+    let acc_h = accent_hover(theme);
+    let on_acc = on_accent_color(theme);
+
     let (panel_fill, window_fill, widget_bg, border_stroke, card_radius, ctrl_radius) = match mode {
-        GlassSurfaceMode::LiquidGlass => (
-            Color32::from_rgba_unmultiplied(12, 16, 24, 138),
-            Color32::from_rgba_unmultiplied(12, 16, 24, 165),
-            Color32::from_rgba_unmultiplied(28, 36, 48, 155),
-            Stroke::new(1.0, COLOR_GLASS_RIM),
-            CornerRadius::same(14),
+        GlassSurfaceMode::LiquidGlass | GlassSurfaceMode::Frosted => (
+            Color32::from_rgb(17, 21, 28),
+            Color32::from_rgb(17, 21, 28),
+            Color32::from_rgba_unmultiplied(255, 255, 255, 16),
+            Stroke::new(1.0, Color32::from_rgba_unmultiplied(255, 255, 255, 26)),
+            CornerRadius::same(16),
             CornerRadius::same(8),
-        ),
-        GlassSurfaceMode::Frosted => (
-            Color32::from_rgba_unmultiplied(15, 20, 29, 205),
-            Color32::from_rgba_unmultiplied(15, 20, 29, 222),
-            Color32::from_rgba_unmultiplied(26, 35, 48, 215),
-            Stroke::new(1.0, Color32::from_rgba_unmultiplied(255, 255, 255, 22)),
-            CornerRadius::same(12),
-            CornerRadius::same(7),
         ),
         GlassSurfaceMode::CrispSolid => (
             COLOR_BG_SURFACE,
@@ -115,14 +140,10 @@ pub fn vane_visuals_for_mode(mode: GlassSurfaceMode) -> Visuals {
     v.window_stroke = border_stroke;
     v.window_corner_radius = card_radius;
     v.menu_corner_radius = ctrl_radius;
-    v.extreme_bg_color = match mode {
-        GlassSurfaceMode::LiquidGlass => Color32::from_rgba_unmultiplied(8, 11, 16, 130),
-        GlassSurfaceMode::Frosted => Color32::from_rgba_unmultiplied(9, 13, 19, 190),
-        GlassSurfaceMode::CrispSolid => COLOR_BG_CANVAS,
-    };
+    v.extreme_bg_color = Color32::from_rgb(11, 14, 19);
     v.faint_bg_color = widget_bg;
-    v.selection.bg_fill = rgba(ACCENT_PRIMARY, 64);
-    v.selection.stroke = Stroke::new(1.0, COLOR_ACCENT_PRIMARY);
+    v.selection.bg_fill = Color32::from_rgba_unmultiplied(acc.r(), acc.g(), acc.b(), 64);
+    v.selection.stroke = Stroke::new(1.0, acc);
 
     v.widgets.noninteractive.bg_fill = panel_fill;
     v.widgets.noninteractive.weak_bg_fill = panel_fill;
@@ -136,19 +157,50 @@ pub fn vane_visuals_for_mode(mode: GlassSurfaceMode) -> Visuals {
     v.widgets.inactive.fg_stroke = Stroke::new(1.0, COLOR_TEXT_PRIMARY);
     v.widgets.inactive.corner_radius = ctrl_radius;
 
-    v.widgets.hovered.bg_fill = rgba(BG_ELEVATED, 225);
-    v.widgets.hovered.weak_bg_fill = rgba(BG_ELEVATED, 225);
-    v.widgets.hovered.bg_stroke = Stroke::new(1.0, COLOR_ACCENT_HOVER);
+    v.widgets.hovered.bg_fill = Color32::from_rgba_unmultiplied(255, 255, 255, 28);
+    v.widgets.hovered.weak_bg_fill = Color32::from_rgba_unmultiplied(255, 255, 255, 28);
+    v.widgets.hovered.bg_stroke = Stroke::new(1.0, acc_h);
     v.widgets.hovered.fg_stroke = Stroke::new(1.0, COLOR_TEXT_PRIMARY);
     v.widgets.hovered.corner_radius = ctrl_radius;
 
-    v.widgets.active.bg_fill = COLOR_ACCENT_PRIMARY;
-    v.widgets.active.weak_bg_fill = COLOR_ACCENT_PRIMARY;
-    v.widgets.active.bg_stroke = Stroke::new(1.0, COLOR_ACCENT_HOVER);
-    v.widgets.active.fg_stroke = Stroke::new(1.0, COLOR_BG_CANVAS);
+    v.widgets.active.bg_fill = acc;
+    v.widgets.active.weak_bg_fill = acc;
+    v.widgets.active.bg_stroke = Stroke::new(1.0, acc_h);
+    v.widgets.active.fg_stroke = Stroke::new(1.0, on_acc);
     v.widgets.active.corner_radius = ctrl_radius;
 
     v
+}
+
+/// Returns a panel [`Frame`] that is **100% transparent** when GPU Liquid Glass is enabled
+/// (so `vane-glass-wgpu`'s `glass.wgsl` curved-edge refraction & Fresnel bevel shine unobstructed!)
+/// and a crisp opaque dark card when `CrispSolid` is selected.
+pub fn transparent_glass_frame(mode: GlassSurfaceMode, margin: i8) -> Frame {
+    if mode.uses_gpu_glass() {
+        Frame::NONE
+            .fill(Color32::TRANSPARENT)
+            .stroke(Stroke::NONE)
+            .inner_margin(egui::Margin::same(margin))
+    } else {
+        Frame::NONE
+            .fill(Color32::from_rgb(17, 21, 28))
+            .stroke(Stroke::new(1.0, Color32::from_rgb(38, 46, 60)))
+            .corner_radius(CornerRadius::same(14))
+            .inner_margin(egui::Margin::same(margin))
+    }
+}
+
+/// Applies Vane visuals configured for the full [`GlassSurfaceConfig`] (surface mode + accent).
+pub fn apply_vane_theme_config(ctx: &egui::Context, cfg: &GlassSurfaceConfig) {
+    ctx.set_visuals(vane_visuals_for_theme(
+        cfg.effective_mode(),
+        cfg.accent_theme,
+    ));
+    ctx.style_mut_of(egui::Theme::Dark, |style| {
+        style.spacing.item_spacing = egui::vec2(8.0, 7.0);
+        style.spacing.button_padding = egui::vec2(12.0, 6.0);
+        style.spacing.window_margin = egui::Margin::same(14);
+    });
 }
 
 /// Returns a panel [`Frame`] styled cleanly for the active [`GlassSurfaceMode`].

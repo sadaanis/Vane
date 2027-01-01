@@ -5,6 +5,7 @@ use bevy::prelude::*;
 use bevy_egui::egui;
 use glam::Vec3;
 use serde::{Deserialize, Serialize};
+use vane_glass_wgpu::GlassSurfaceConfig;
 use vane_ui_theme::tokens;
 
 /// Eight viewport diagnostic shading & budget overlays.
@@ -130,66 +131,88 @@ impl StudioViewportState {
     }
 }
 
-/// Renders the transparent live 3D Viewport overlay (floating shading mode bar + real diagnostics
-/// pill + subtle camera control hint) so the Bevy `0.20` HDR scene shines unobstructed beneath.
-pub fn render_viewport_ui(ui: &mut egui::Ui, state: &mut StudioViewportState) {
+/// Renders the transparent live 3D Viewport overlay with floating **Liquid Glass** toolbar &
+/// camera pills, returning `(top_pill_rect, bottom_pill_rect)` for `vane-glass-wgpu` queueing.
+pub fn render_viewport_ui(
+    ui: &mut egui::Ui,
+    state: &mut StudioViewportState,
+    glass_cfg: &GlassSurfaceConfig,
+) -> (egui::Rect, egui::Rect) {
     let rect = ui.max_rect();
+    let active_mode = glass_cfg.effective_mode();
+    let accent = tokens::accent_color(glass_cfg.accent_theme);
+    let on_accent = tokens::on_accent_color(glass_cfg.accent_theme);
+
     let top_bar_rect = egui::Rect::from_min_size(
-        egui::pos2(rect.left() + 10.0, rect.top() + 8.0),
-        egui::vec2((rect.width() - 20.0).max(120.0), 30.0),
+        egui::pos2(rect.left() + 12.0, rect.top() + 10.0),
+        egui::vec2((rect.width() - 24.0).max(160.0), 34.0),
     );
+    let mut painted_top = top_bar_rect;
     ui.scope_builder(egui::UiBuilder::new().max_rect(top_bar_rect), |ui| {
-        egui::Frame::NONE
-            .fill(egui::Color32::from_rgba_unmultiplied(11, 15, 20, 178))
-            .stroke(egui::Stroke::new(
-                1.0,
-                egui::Color32::from_rgba_unmultiplied(255, 255, 255, 26),
-            ))
-            .corner_radius(egui::CornerRadius::same(8))
-            .inner_margin(egui::Margin::symmetric(8, 3))
+        let resp = tokens::transparent_glass_frame(active_mode, 5)
+            .corner_radius(egui::CornerRadius::same(12))
             .show(ui, |ui| {
-                ui.horizontal(|ui| {
+                ui.horizontal_centered(|ui| {
                     for mode in ViewportVisMode::ALL {
-                        ui.selectable_value(&mut state.vis_mode, mode, mode.label());
+                        let active = state.vis_mode == mode;
+                        let btn =
+                            egui::Button::new(egui::RichText::new(mode.label()).size(11.5).color(
+                                if active {
+                                    on_accent
+                                } else {
+                                    tokens::COLOR_TEXT_PRIMARY
+                                },
+                            ))
+                            .fill(if active {
+                                accent
+                            } else {
+                                egui::Color32::TRANSPARENT
+                            })
+                            .stroke(egui::Stroke::NONE)
+                            .corner_radius(egui::CornerRadius::same(8))
+                            .min_size(egui::vec2(0.0, 22.0));
+                        if ui.add(btn).clicked() {
+                            state.vis_mode = mode;
+                        }
                     }
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         let perf_text = if state.frame_time_ms > 0.0 {
                             let fps = (1_000.0 / state.frame_time_ms).clamp(0.0, 999.0);
-                            format!(
-                                "{:.1} ms ({:.0} fps) · {} ent",
-                                state.frame_time_ms, fps, state.active_draw_calls
-                            )
+                            format!("{fps:.0} FPS · {:.1} ms", state.frame_time_ms)
                         } else {
-                            "— ms · awaiting GPU sample".to_owned()
+                            "— FPS".to_owned()
                         };
                         ui.label(
                             egui::RichText::new(perf_text)
                                 .size(11.5)
-                                .color(tokens::COLOR_ACCENT_PRIMARY)
+                                .color(accent)
                                 .monospace(),
                         );
                     });
                 });
             });
+        painted_top = resp.response.rect;
     });
 
-    // Subtle bottom-left navigation hint over transparent 3D canvas
-    let hint_pos = egui::pos2(rect.left() + 12.0, rect.bottom() - 26.0);
-    let hint_rect = egui::Rect::from_min_size(hint_pos, egui::vec2(390.0, 20.0));
+    // Compact bottom-left floating camera pill over transparent 3D canvas
+    let hint_pos = egui::pos2(rect.left() + 12.0, rect.bottom() - 36.0);
+    let hint_rect = egui::Rect::from_min_size(hint_pos, egui::vec2(268.0, 24.0));
+    let mut painted_bottom = hint_rect;
     ui.scope_builder(egui::UiBuilder::new().max_rect(hint_rect), |ui| {
-        egui::Frame::NONE
-            .fill(egui::Color32::from_rgba_unmultiplied(11, 15, 20, 148))
-            .corner_radius(egui::CornerRadius::same(6))
-            .inner_margin(egui::Margin::symmetric(8, 2))
+        let resp = tokens::transparent_glass_frame(active_mode, 4)
+            .corner_radius(egui::CornerRadius::same(10))
             .show(ui, |ui| {
                 ui.label(
                     egui::RichText::new(format!(
-                        "MMB / Alt+LMB Orbit · RMB+WASD Fly · Scroll Zoom · Focus ({:.1}, {:.1}, {:.1})",
+                        "MMB Orbit · RMB+WASD Fly · ({:.1}, {:.1}, {:.1})",
                         state.focus_point_m.x, state.focus_point_m.y, state.focus_point_m.z
                     ))
                     .size(10.5)
-                    .color(tokens::COLOR_TEXT_MUTED),
+                    .color(tokens::COLOR_TEXT_PRIMARY),
                 );
             });
+        painted_bottom = resp.response.rect;
     });
+
+    (painted_top, painted_bottom)
 }

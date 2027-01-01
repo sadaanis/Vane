@@ -136,8 +136,9 @@ pub fn render_hierarchy_ui(ui: &mut egui::Ui, state: &mut StudioHierarchyState) 
                     format!("[{},{},{}] {}", c[0], c[1], c[2], node.name)
                 }
             };
+            let accent = ui.visuals().selection.stroke.color;
             let text = egui::RichText::new(label).color(if selected {
-                tokens::COLOR_ACCENT_PRIMARY
+                accent
             } else {
                 tokens::COLOR_TEXT_PRIMARY
             });

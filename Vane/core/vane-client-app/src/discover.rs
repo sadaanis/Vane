@@ -29,7 +29,7 @@ pub struct DiscoverExperience {
 pub fn default_discover_catalog() -> Vec<DiscoverExperience> {
     vec![DiscoverExperience {
         name: "Vane: Voidbreaker".to_owned(),
-        creator: "Project Vane Official".to_owned(),
+        creator: "Vane Official".to_owned(),
         category: "6-DoF Space Combat".to_owned(),
         active_players: None,
         summary: "Seamless zero-G orbital dogfights to procedural canyon runs — 60 Hz deterministic oxijolt physics, destructible ship sub-parts, and Steam Audio HRTF."

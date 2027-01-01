@@ -210,7 +210,6 @@ landlock = "0.4.8"
 leafwing-input-manager = { version = "0.22.0", default-features = false, features = ["keyboard", "mouse", "gamepad"] }
 libc = "0.2"
 lightyear = { version = "0.31.0", default-features = false, features = ["std", "client", "server", "replication", "prediction", "interpolation", "deterministic", "leafwing", "compression_lz4", "debug", "raw_connection"] }
-liquid-rust = "0.2.6"
 loro = "1.21.4"
 lz4_flex = "0.14"
 meshopt-pure = "1.3.0"

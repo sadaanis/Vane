@@ -1,17 +1,16 @@
-//! 40 px Vane VANTAGE top command bar with 8 Blender-style workspaces, live Glass/Frosted/Solid
-//! surface toggle, `Ctrl+K` Omni-Bar trigger, Play/Stop, GI Tier selector, and Publish Wizard.
+//! 42 px Vane VANTAGE top command bar with real logo, 5 clean workspaces, Play/Stop,
+//! `⌘K` Command Palette, Publish, and compact Settings Gear popover trigger.
 
 use bevy::prelude::*;
 use bevy_egui::egui;
-use vane_glass_wgpu::{GlassSurfaceConfig, GlassSurfaceMode};
+use vane_glass_wgpu::GlassSurfaceConfig;
 use vane_render::GiTier;
 use vane_ui_theme::tokens;
-use vane_ui_theme::widgets;
 
 use crate::layout::{StudioLayoutState, StudioWorkspacePreset};
 
-/// Fixed top bar height (`40.0 px`).
-pub const COMMAND_BAR_HEIGHT_PX: f32 = 40.0;
+/// Fixed top bar height (`42.0 px`).
+pub const COMMAND_BAR_HEIGHT_PX: f32 = 42.0;
 
 /// Active playtest execution state driven by the command bar.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -27,80 +26,95 @@ pub enum StudioPlayState {
 
 /// Command bar UI intent flags emitted per frame.
 #[derive(Resource, Debug, Clone)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "Independent command-bar intent flags and popover open states"
+)]
 pub struct StudioCommandBarState {
-    /// Active project/world title shown next to the `VANTAGE` brand badge.
+    /// Active project/world title shown in window metadata.
     pub project_title: String,
     /// Current playtest mode.
     pub play_state: StudioPlayState,
-    /// Selected GI ladder preset displayed in the quick toggle.
+    /// Selected GI ladder preset (editable inside Settings Gear popover).
     pub gi_tier: GiTier,
     /// True during the frame the user clicked Hot Reload.
     pub trigger_hot_reload: bool,
     /// True during the frame the user clicked Publish.
     pub open_publish_wizard: bool,
-    /// True while the `Ctrl+K` Intent Omni-Bar modal is open.
+    /// True while the `Ctrl+K` Command Palette is open.
     pub omni_bar_open: bool,
-    /// Live search query typed inside the `Ctrl+K` Omni-Bar.
+    /// Live search query typed inside the `Ctrl+K` Command Palette.
     pub omni_query: String,
+    /// True while the compact Theme & Appearance popover is open.
+    pub settings_popover_open: bool,
 }
 
 impl Default for StudioCommandBarState {
     fn default() -> Self {
         Self {
-            project_title: "Untitled Vane World".to_owned(),
+            project_title: "Untitled World".to_owned(),
             play_state: StudioPlayState::Editing,
             gi_tier: GiTier::Tier2VoxelGiModeA,
             trigger_hot_reload: false,
             open_publish_wizard: false,
             omni_bar_open: false,
             omni_query: String::new(),
+            settings_popover_open: false,
         }
     }
 }
 
-/// Renders the `40 px` top command bar and returns its exact screen-space rect for glass queueing.
-#[allow(clippy::too_many_lines)]
+/// Renders the crisp solid `42 px` top command bar and returns its rect.
+#[expect(
+    clippy::too_many_lines,
+    reason = "Single 42px top bar with VANTAGE logo, 5 workspaces, Play/Stop, Command Palette, Publish, and Settings Gear"
+)]
 pub fn render_command_bar(
     viewport_ui: &mut egui::Ui,
     bar: &mut StudioCommandBarState,
     layout: &mut StudioLayoutState,
-    glass_cfg: &mut GlassSurfaceConfig,
+    glass_cfg: &GlassSurfaceConfig,
+    logo_tex: Option<egui::TextureId>,
 ) -> egui::Rect {
     bar.trigger_hot_reload = false;
     bar.open_publish_wizard = false;
 
-    let active_mode = glass_cfg.effective_mode();
-    let (bg_fill, border_col) = match active_mode {
-        GlassSurfaceMode::LiquidGlass => (
-            egui::Color32::from_rgba_unmultiplied(12, 16, 24, 158),
-            egui::Color32::from_rgba_unmultiplied(255, 255, 255, 30),
-        ),
-        GlassSurfaceMode::Frosted => (
-            egui::Color32::from_rgba_unmultiplied(14, 19, 28, 214),
-            egui::Color32::from_rgba_unmultiplied(255, 255, 255, 22),
-        ),
-        GlassSurfaceMode::CrispSolid => (tokens::COLOR_BG_SURFACE, tokens::COLOR_BORDER_SUBTLE),
-    };
+    let accent = tokens::accent_color(glass_cfg.accent_theme);
+    let on_accent = tokens::on_accent_color(glass_cfg.accent_theme);
+    let bar_bg = egui::Color32::from_rgb(17, 21, 28);
+    let border_col = egui::Color32::from_rgb(36, 43, 56);
 
     let resp = egui::Panel::top("vane_vantage_command_bar")
         .exact_size(COMMAND_BAR_HEIGHT_PX)
         .frame(
             egui::Frame::NONE
-                .fill(bg_fill)
+                .fill(bar_bg)
                 .stroke(egui::Stroke::new(1.0, border_col))
-                .inner_margin(egui::Margin::symmetric(10, 5)),
+                .inner_margin(egui::Margin::symmetric(12, 5)),
         )
         .show(viewport_ui, |ui| {
             ui.horizontal_centered(|ui| {
+                // Real VANTAGE logo mark
+                if let Some(tex_id) = logo_tex {
+                    let img = egui::Image::new(egui::load::SizedTexture::new(
+                        tex_id,
+                        egui::vec2(24.0, 24.0),
+                    ))
+                    .fit_to_exact_size(egui::vec2(24.0, 24.0));
+                    ui.add(img);
+                    ui.add_space(4.0);
+                }
                 ui.label(
                     egui::RichText::new(vane_branding::STUDIO_DISPLAY_NAME)
                         .strong()
                         .size(13.5)
-                        .color(tokens::COLOR_ACCENT_PRIMARY),
+                        .color(tokens::COLOR_TEXT_PRIMARY),
                 );
+                ui.add_space(8.0);
                 ui.separator();
+                ui.add_space(4.0);
 
-                // 8 Blender-style top workspace tabs
+                // 5 clean top-level workspaces
                 for preset in StudioWorkspacePreset::ALL_WORKSPACES {
                     let selected = layout.active_preset == preset
                         || (preset == StudioWorkspacePreset::Layout
@@ -109,74 +123,116 @@ pub fn render_command_bar(
                             && layout.active_preset == StudioWorkspacePreset::ShaderGrading);
                     let text = if selected {
                         egui::RichText::new(preset.label())
-                            .size(12.0)
+                            .size(12.5)
                             .strong()
-                            .color(tokens::COLOR_BG_CANVAS)
+                            .color(on_accent)
                     } else {
                         egui::RichText::new(preset.label())
-                            .size(12.0)
-                            .color(tokens::COLOR_TEXT_PRIMARY)
+                            .size(12.5)
+                            .color(tokens::COLOR_TEXT_MUTED)
                     };
                     let btn = egui::Button::new(text)
                         .fill(if selected {
-                            tokens::COLOR_ACCENT_PRIMARY
+                            accent
                         } else {
                             egui::Color32::TRANSPARENT
                         })
-                        .stroke(if selected {
-                            egui::Stroke::NONE
-                        } else {
-                            egui::Stroke::new(1.0, egui::Color32::TRANSPARENT)
-                        })
-                        .corner_radius(egui::CornerRadius::same(6))
-                        .min_size(egui::vec2(0.0, 24.0));
+                        .stroke(egui::Stroke::NONE)
+                        .corner_radius(egui::CornerRadius::same(7))
+                        .min_size(egui::vec2(0.0, 26.0));
                     if ui.add(btn).clicked() && !selected {
                         *layout = StudioLayoutState::from_preset(preset);
                     }
                 }
 
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if widgets::primary_button(ui, "Publish").clicked() {
+                    // Compact Settings Gear button (Color Theme + Liquid Glass toggle popover)
+                    let gear_btn = egui::Button::new(egui::RichText::new("⚙").size(14.5).color(
+                        if bar.settings_popover_open {
+                            on_accent
+                        } else {
+                            tokens::COLOR_TEXT_PRIMARY
+                        },
+                    ))
+                    .fill(if bar.settings_popover_open {
+                        accent
+                    } else {
+                        egui::Color32::from_rgba_unmultiplied(255, 255, 255, 16)
+                    })
+                    .stroke(egui::Stroke::new(
+                        1.0,
+                        egui::Color32::from_rgba_unmultiplied(255, 255, 255, 24),
+                    ))
+                    .corner_radius(egui::CornerRadius::same(7))
+                    .min_size(egui::vec2(28.0, 26.0));
+                    if ui
+                        .add(gear_btn)
+                        .on_hover_text("Appearance & Theme")
+                        .clicked()
+                    {
+                        bar.settings_popover_open = !bar.settings_popover_open;
+                    }
+
+                    let pub_btn = egui::Button::new(
+                        egui::RichText::new("Publish")
+                            .size(12.0)
+                            .strong()
+                            .color(on_accent),
+                    )
+                    .fill(accent)
+                    .stroke(egui::Stroke::NONE)
+                    .corner_radius(egui::CornerRadius::same(7))
+                    .min_size(egui::vec2(0.0, 26.0));
+                    if ui.add(pub_btn).clicked() {
                         bar.open_publish_wizard = true;
                     }
 
-                    let glass_label = match active_mode {
-                        GlassSurfaceMode::LiquidGlass => "Liquid Glass",
-                        GlassSurfaceMode::Frosted => "Frosted",
-                        GlassSurfaceMode::CrispSolid => "Crisp Solid",
-                    };
-                    if widgets::secondary_button(ui, glass_label).clicked() {
-                        glass_cfg.mode = glass_cfg.mode.cycle_next();
-                        glass_cfg.reduce_transparency_override = false;
-                        let _ = glass_cfg.save();
-                    }
-
-                    if widgets::secondary_button(ui, "⌘K").clicked() {
+                    let cmd_btn = egui::Button::new(
+                        egui::RichText::new("⌘K")
+                            .size(12.0)
+                            .color(tokens::COLOR_TEXT_PRIMARY),
+                    )
+                    .fill(egui::Color32::from_rgba_unmultiplied(255, 255, 255, 14))
+                    .stroke(egui::Stroke::new(
+                        1.0,
+                        egui::Color32::from_rgba_unmultiplied(255, 255, 255, 24),
+                    ))
+                    .corner_radius(egui::CornerRadius::same(7))
+                    .min_size(egui::vec2(0.0, 26.0));
+                    if ui.add(cmd_btn).clicked() {
                         bar.omni_bar_open = !bar.omni_bar_open;
                     }
 
                     if bar.play_state == StudioPlayState::Editing {
-                        if widgets::secondary_button(ui, "Play").clicked() {
+                        let play_btn = egui::Button::new(
+                            egui::RichText::new("▶ Play")
+                                .size(12.0)
+                                .color(tokens::COLOR_TEXT_PRIMARY),
+                        )
+                        .fill(egui::Color32::from_rgba_unmultiplied(255, 255, 255, 14))
+                        .stroke(egui::Stroke::new(
+                            1.0,
+                            egui::Color32::from_rgba_unmultiplied(255, 255, 255, 24),
+                        ))
+                        .corner_radius(egui::CornerRadius::same(7))
+                        .min_size(egui::vec2(0.0, 26.0));
+                        if ui.add(play_btn).clicked() {
                             bar.play_state = StudioPlayState::PlayingSolo;
                         }
-                    } else if widgets::danger_button(ui, "Stop").clicked() {
-                        bar.play_state = StudioPlayState::Editing;
-                    }
-
-                    let gi_label = match bar.gi_tier {
-                        GiTier::Tier1Baked => "GI: Baked",
-                        GiTier::Tier2VoxelGiModeA => "GI: 2A",
-                        GiTier::Tier2VoxelGiModeB => "GI: 2B",
-                        GiTier::Tier3SolariExperimental => "GI: RT",
-                    };
-                    if widgets::secondary_button(ui, gi_label).clicked() {
-                        bar.gi_tier = match bar.gi_tier {
-                            GiTier::Tier1Baked => GiTier::Tier2VoxelGiModeA,
-                            GiTier::Tier2VoxelGiModeA => GiTier::Tier2VoxelGiModeB,
-                            GiTier::Tier2VoxelGiModeB | GiTier::Tier3SolariExperimental => {
-                                GiTier::Tier1Baked
-                            }
-                        };
+                    } else {
+                        let stop_btn = egui::Button::new(
+                            egui::RichText::new("■ Stop")
+                                .size(12.0)
+                                .strong()
+                                .color(egui::Color32::WHITE),
+                        )
+                        .fill(tokens::COLOR_STATUS_ERR)
+                        .stroke(egui::Stroke::NONE)
+                        .corner_radius(egui::CornerRadius::same(7))
+                        .min_size(egui::vec2(0.0, 26.0));
+                        if ui.add(stop_btn).clicked() {
+                            bar.play_state = StudioPlayState::Editing;
+                        }
                     }
                 });
             });

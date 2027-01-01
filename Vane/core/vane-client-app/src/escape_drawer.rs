@@ -16,11 +16,8 @@ use std::collections::BTreeMap;
 use bevy::prelude::*;
 use bevy_egui::egui;
 use vane_protocol::MAX_GUEST_UI_Z_ORDER;
-use vane_ui_theme::fonts::{heading, mono_metric, muted};
-use vane_ui_theme::{
-    COLOR_ACCENT_PRIMARY, danger_button, keycap_hint, panel_card, primary_button, secondary_button,
-    status_badge,
-};
+use vane_ui_theme::fonts::heading;
+use vane_ui_theme::{danger_button, keycap_hint, panel_card, primary_button, secondary_button};
 
 /// Highest Bevy camera render order strictly reserved for isolated host chrome (`1,000,000`).
 pub const HOST_TOP_CAMERA_ORDER: isize = 1_000_000;
@@ -207,22 +204,14 @@ pub fn render_escape_drawer(ctx: &egui::Context, state: &mut EscapeDrawerState) 
             panel_card(ui, |ui| {
                 ui.set_min_width(340.0);
                 ui.horizontal(|ui| {
-                    ui.label(heading("Project Vane — Host Menu"));
+                    ui.label(heading("Paused"));
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         keycap_hint(ui, "Esc");
                     });
                 });
-                ui.horizontal(|ui| {
-                    status_badge(ui, "ISOLATED TOP CAMERA", COLOR_ACCENT_PRIMARY);
-                    ui.label(mono_metric(format!("Z >= {HOST_OVERLAY_Z_BASE}")));
-                });
-                ui.add_space(6.0);
-                ui.label(muted(
-                    "Rendered above all creator UI layers; guest Wasm cannot intercept Esc.",
-                ));
                 ui.add_space(12.0);
 
-                if primary_button(ui, "Resume Experience").clicked() {
+                if primary_button(ui, "Resume").clicked() {
                     state.open = false;
                 }
                 ui.add_space(6.0);
@@ -231,7 +220,7 @@ pub fn render_escape_drawer(ctx: &egui::Context, state: &mut EscapeDrawerState) 
                     state.open = false;
                 }
                 ui.add_space(6.0);
-                if danger_button(ui, "Leave Experience").clicked() {
+                if danger_button(ui, "Leave World").clicked() {
                     state.leave_requested = true;
                     state.open = false;
                 }

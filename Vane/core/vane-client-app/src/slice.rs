@@ -52,6 +52,14 @@ pub struct VaneClientConfig {
     pub qa_capture_dir: Option<String>,
     /// Start with the Liquid Glass `Shift+Tab` overlay open.
     pub open_overlay: bool,
+    /// Optional initial tab when `open_overlay` is true (`--overlay-tab`).
+    pub overlay_tab: Option<crate::overlay::OverlayTab>,
+    /// Optional corner stats HUD override (`--stats-hud off|fps|full`).
+    pub stats_hud_mode: Option<vane_glass_wgpu::StatsHudMode>,
+    /// Optional accent color theme override (`--theme slate|cobalt|...`).
+    pub accent_theme: Option<vane_glass_wgpu::AccentTheme>,
+    /// Optional glass mode override (`--glass on|off|glass|solid`).
+    pub glass_mode: Option<vane_glass_wgpu::GlassSurfaceMode>,
 }
 
 impl Default for VaneClientConfig {
@@ -66,12 +74,17 @@ impl Default for VaneClientConfig {
             fullscreen: false,
             qa_capture_dir: None,
             open_overlay: false,
+            overlay_tab: None,
+            stats_hud_mode: None,
+            accent_theme: None,
+            glass_mode: None,
         }
     }
 }
 
 /// Parses `--headless`, `--voidbreaker`, `--fullscreen`, `--qa-capture-dir <DIR>`,
-/// `--smoke-frames <N>`, and `vane://...` CLI arguments into [`VaneClientConfig`].
+/// `--smoke-frames <N>`, `--overlay-open`, `--overlay-tab <TAB>`, `--stats-hud <MODE>`,
+/// `--theme <NAME>`, `--glass <on|off>`, and `vane://...` CLI arguments into [`VaneClientConfig`].
 pub fn parse_client_cli_args(args: &[String]) -> VaneClientConfig {
     let mut cfg = VaneClientConfig::default();
     if args.iter().any(|a| a == "--headless") {
@@ -86,6 +99,24 @@ pub fn parse_client_cli_args(args: &[String]) -> VaneClientConfig {
     }
     if args.iter().any(|a| a == "--overlay-open") {
         cfg.open_overlay = true;
+    }
+    if let Some([_, tab_slug, ..]) = args.windows(2).find(|w| w[0] == "--overlay-tab") {
+        cfg.overlay_tab = crate::overlay::OverlayTab::from_slug(tab_slug);
+    }
+    if let Some([_, stats_slug, ..]) = args.windows(2).find(|w| w[0] == "--stats-hud") {
+        cfg.stats_hud_mode = vane_glass_wgpu::StatsHudMode::from_slug(stats_slug);
+    }
+    if let Some([_, theme_slug, ..]) = args.windows(2).find(|w| w[0] == "--theme") {
+        cfg.accent_theme = vane_glass_wgpu::AccentTheme::from_slug(theme_slug);
+    }
+    if let Some(pair) = args.windows(2).find(|w| w[0] == "--glass") {
+        cfg.glass_mode = match pair[1].trim().to_ascii_lowercase().as_str() {
+            "solid" | "off" | "crispsolid" => Some(vane_glass_wgpu::GlassSurfaceMode::CrispSolid),
+            "glass" | "on" | "liquid" | "liquidglass" => {
+                Some(vane_glass_wgpu::GlassSurfaceMode::LiquidGlass)
+            }
+            _ => None,
+        };
     }
     if let Some(pair) = args.windows(2).find(|w| w[0] == "--qa-capture-dir") {
         cfg.qa_capture_dir = Some(pair[1].clone());
@@ -260,6 +291,27 @@ pub fn run_vane_client(config: VaneClientConfig) -> anyhow::Result<()> {
             },
             crate::watchdog::VaneWatchdogPlugin,
         ));
+
+    if let Some(tab) = config.overlay_tab {
+        app.world_mut()
+            .resource_mut::<crate::overlay::ClientOverlayState>()
+            .active_tab = tab;
+    }
+    if let Some(mut glass_cfg) = app
+        .world_mut()
+        .get_resource_mut::<vane_glass_wgpu::GlassSurfaceConfig>()
+    {
+        if let Some(stats_mode) = config.stats_hud_mode {
+            glass_cfg.stats_hud_mode = stats_mode;
+        }
+        if let Some(theme) = config.accent_theme {
+            glass_cfg.accent_theme = theme;
+        }
+        if let Some(mode) = config.glass_mode {
+            glass_cfg.mode = mode;
+            glass_cfg.reduce_transparency_override = false;
+        }
+    }
 
     let big_space_root = app
         .world()

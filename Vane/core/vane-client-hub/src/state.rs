@@ -168,6 +168,8 @@ pub struct HubConfig {
     pub open_world_id: Option<String>,
     /// Override Liquid Glass surface mode at launch (does not overwrite unless user clicks).
     pub force_glass_mode: Option<vane_glass_wgpu::GlassSurfaceMode>,
+    /// Override color accent theme at launch (does not overwrite unless user clicks).
+    pub force_accent_theme: Option<vane_glass_wgpu::AccentTheme>,
     /// Optional screenshot path / auto-close timer used only for automated visual QA.
     pub window_title: String,
 }
@@ -181,7 +183,8 @@ impl Default for HubConfig {
             open_sign_in: false,
             open_world_id: None,
             force_glass_mode: None,
-            window_title: "Project Vane".to_owned(),
+            force_accent_theme: None,
+            window_title: "Vane".to_owned(),
         }
     }
 }
@@ -298,6 +301,9 @@ impl HubState {
         if let Some(mode) = cfg.force_glass_mode {
             surface_cfg.mode = mode;
             surface_cfg.reduce_transparency_override = false;
+        }
+        if let Some(theme) = cfg.force_accent_theme {
+            surface_cfg.accent_theme = theme;
         }
 
         let auth_client = VaneAuthClient::new(&cfg.api_origin).ok();
