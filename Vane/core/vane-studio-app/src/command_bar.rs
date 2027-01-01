@@ -1,5 +1,5 @@
-//! 42 px Vane VANTAGE top command bar with real logo, 5 clean workspaces, Play/Stop,
-//! `⌘K` Command Palette, Publish, and compact Settings Gear popover trigger.
+//! 46 px Vane VANTAGE top command bar with real logo, 5 clean workspaces, Play/Stop,
+//! `Ctrl+K` / `⌘K` Command Palette, Publish, and compact Settings Gear popover trigger.
 
 use bevy::prelude::*;
 use bevy_egui::egui;
@@ -9,8 +9,13 @@ use vane_ui_theme::tokens;
 
 use crate::layout::{StudioLayoutState, StudioWorkspacePreset};
 
-/// Fixed top bar height (`42.0 px`).
-pub const COMMAND_BAR_HEIGHT_PX: f32 = 42.0;
+/// Fixed top bar height (`46.0 px`).
+pub const COMMAND_BAR_HEIGHT_PX: f32 = 46.0;
+
+#[cfg(target_os = "macos")]
+const CMD_PALETTE_SHORTCUT: &str = "⌘K";
+#[cfg(not(target_os = "macos"))]
+const CMD_PALETTE_SHORTCUT: &str = "Ctrl+K";
 
 /// Active playtest execution state driven by the command bar.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -94,23 +99,23 @@ pub fn render_command_bar(
         )
         .show(viewport_ui, |ui| {
             ui.horizontal_centered(|ui| {
-                // Real VANTAGE logo mark
+                // Real VANTAGE logo wordmark (720x357 ~2:1 aspect, zero duplicate text)
                 if let Some(tex_id) = logo_tex {
                     let img = egui::Image::new(egui::load::SizedTexture::new(
                         tex_id,
-                        egui::vec2(24.0, 24.0),
+                        egui::vec2(68.0, 34.0),
                     ))
-                    .fit_to_exact_size(egui::vec2(24.0, 24.0));
+                    .fit_to_exact_size(egui::vec2(68.0, 34.0));
                     ui.add(img);
-                    ui.add_space(4.0);
+                } else {
+                    ui.label(
+                        egui::RichText::new(vane_branding::STUDIO_DISPLAY_NAME)
+                            .strong()
+                            .size(14.0)
+                            .color(tokens::COLOR_TEXT_PRIMARY),
+                    );
                 }
-                ui.label(
-                    egui::RichText::new(vane_branding::STUDIO_DISPLAY_NAME)
-                        .strong()
-                        .size(13.5)
-                        .color(tokens::COLOR_TEXT_PRIMARY),
-                );
-                ui.add_space(8.0);
+                ui.add_space(10.0);
                 ui.separator();
                 ui.add_space(4.0);
 
@@ -188,7 +193,7 @@ pub fn render_command_bar(
                     }
 
                     let cmd_btn = egui::Button::new(
-                        egui::RichText::new("⌘K")
+                        egui::RichText::new(CMD_PALETTE_SHORTCUT)
                             .size(12.0)
                             .color(tokens::COLOR_TEXT_PRIMARY),
                     )

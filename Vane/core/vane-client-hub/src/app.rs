@@ -6,7 +6,7 @@ use rust_glass::prelude::*;
 
 use crate::image_cache::HubImageCache;
 use crate::state::{HubConfig, HubNavTab, HubState};
-use crate::theme::{VANE_TEXT_PRIMARY, apply_surface_config, draw_image_cover, paint_hub_backdrop};
+use crate::theme::{VANE_TEXT_PRIMARY, apply_surface_config, paint_hub_backdrop};
 use crate::views;
 
 /// Root native Client Hub application.
@@ -83,30 +83,25 @@ impl App for VaneClientHubApp {
             ),
         );
 
-        // 3. Sidebar with real Vane logo
+        // 3. Sidebar with single scaled-up real Vane logo (no duplicate text)
         Panel::new("vane_hub_sidebar", sidebar_rect)
             .corner(Corner::Radius(24.0))
             .padding(14.0)
             .show(ctx, |ui| {
                 ui.horizontal_centered(|ui| {
-                    let logo_r = ui.allocate(vec2(30.0, 30.0));
+                    ui.spacer();
+                    let logo_r = ui.allocate(vec2(54.0, 54.0));
                     if let Some(logo) = self.images.get("__vane_logo") {
                         let mut p = ui.painter();
-                        draw_image_cover(
-                            &mut p,
+                        p.image(
                             logo_r,
-                            Corner::Radius(7.0),
+                            Corner::Radius(10.0),
                             logo.id,
-                            (logo.width, logo.height),
+                            Rect::from_min_size(vec2(0.0, 0.0), vec2(1.0, 1.0)),
                             Color::WHITE,
                         );
                     }
-                    ui.space(8.0);
-                    ui.styled_text(
-                        vane_branding::PLATFORM_NAME,
-                        TextStyle::new(18.0).weight(Weight::Bold),
-                        VANE_TEXT_PRIMARY,
-                    );
+                    ui.spacer();
                 });
 
                 ui.space(14.0);
@@ -154,22 +149,65 @@ impl App for VaneClientHubApp {
                 });
             });
 
-        // 4. Clean Top Search Bar (material selector lives strictly in Settings)
+        // 4. Balanced Top Utility & Search Bar
+        let topbar_waker = ctx.waker();
         Panel::new("vane_hub_topbar", topbar_rect)
             .corner(Corner::Radius(20.0))
             .padding(9.0)
             .show(ctx, |ui| {
                 ui.horizontal_centered(|ui| {
-                    let search_w = (main_w * 0.42).clamp(200.0, 420.0);
+                    if self.state.selected_world_id.is_some()
+                        && ui
+                            .add(Button::new("Back").icon(Icon::ChevronLeft).small())
+                            .clicked()
+                    {
+                        self.state.selected_world_id = None;
+                    }
+                    let search_w = (main_w * 0.42).clamp(220.0, 420.0);
                     ui.add(
                         TextEdit::new(&mut self.state.search_query)
                             .search()
-                            .hint("Search worlds…")
+                            .hint("Search worlds, servers…")
                             .width(search_w),
                     );
+                    if !self.state.search_query.is_empty() && ui.icon_button(Icon::Close).clicked()
+                    {
+                        self.state.search_query.clear();
+                    }
+                    ui.spacer();
                     if let Some(toast) = self.state.status_toast.clone() {
-                        ui.spacer();
                         ui.caption(&toast);
+                        ui.space(8.0);
+                    }
+                    if ui
+                        .add(Button::new("Host").icon(Icon::Layers).small())
+                        .clicked()
+                    {
+                        self.state.host_modal_open = true;
+                    }
+                    if ui
+                        .add(Button::new("Refresh").icon(Icon::Download).small())
+                        .clicked()
+                    {
+                        self.state.refresh_remote_data(topbar_waker.clone());
+                        self.state.status_toast = Some("Refreshing catalog & servers…".to_owned());
+                    }
+                    let account_label = self
+                        .state
+                        .session
+                        .as_ref()
+                        .map_or_else(|| "Account".to_owned(), |s| format!("@{}", s.username));
+                    if ui
+                        .add(Button::new(&account_label).icon(Icon::User).small())
+                        .clicked()
+                    {
+                        if self.state.session.is_some() {
+                            self.state.selected_world_id = None;
+                            self.state.tab = HubNavTab::Social;
+                        } else {
+                            self.state.auth_modal_open = true;
+                            self.state.auth_error = None;
+                        }
                     }
                 });
             });

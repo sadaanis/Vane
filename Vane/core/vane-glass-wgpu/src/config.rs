@@ -65,7 +65,7 @@ impl AccentTheme {
     #[must_use]
     pub const fn primary_rgb(self) -> [u8; 3] {
         match self {
-            Self::Slate => [226, 232, 240],
+            Self::Slate => [71, 85, 105],
             Self::Cobalt => [59, 130, 246],
             Self::Amber => [245, 158, 11],
             Self::Crimson => [239, 68, 68],
@@ -78,7 +78,7 @@ impl AccentTheme {
     #[must_use]
     pub const fn hover_rgb(self) -> [u8; 3] {
         match self {
-            Self::Slate => [248, 250, 252],
+            Self::Slate => [100, 116, 139],
             Self::Cobalt => [96, 165, 250],
             Self::Amber => [251, 191, 36],
             Self::Crimson => [248, 113, 113],
@@ -110,7 +110,7 @@ impl AccentTheme {
     /// True when foreground text on top of a filled primary button should be dark.
     #[must_use]
     pub const fn uses_dark_on_accent(self) -> bool {
-        matches!(self, Self::Slate | Self::Amber | Self::Jade)
+        matches!(self, Self::Amber | Self::Jade)
     }
 }
 
