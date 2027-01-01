@@ -363,12 +363,12 @@ pub fn local_installed_fallback_worlds() -> Vec<LiveWorldEntry> {
         creator_verified: true,
         genre: "Space Combat".to_owned(),
         tags: vec![
+            "Pre-Alpha".to_owned(),
             "6-DoF".to_owned(),
             "Procedural Planets".to_owned(),
             "EVA".to_owned(),
-            "Local".to_owned(),
         ],
-        version: "1.1.0".to_owned(),
+        version: "0.09-pre-alpha".to_owned(),
         license: "MIT OR Apache-2.0".to_owned(),
         supported_platforms: vec!["linux-x86_64".to_owned(), "windows-x86_64".to_owned()],
         download_size_mb: 185,
@@ -384,7 +384,7 @@ pub fn local_installed_fallback_worlds() -> Vec<LiveWorldEntry> {
             "F — Stand Up / Pilot Seat / Airlock Interact".to_owned(),
             "Shift+Tab — Vane Liquid Glass Overlay".to_owned(),
         ],
-        release_notes: "Built-in offline playable package ready for solo flight or local LAN hosting."
+        release_notes: "Pre-Alpha build (v0.09) — core flight, seamless planetary entry, and 60 Hz rollback multiplayer."
             .to_owned(),
         active_servers: 0,
         players_online: 0,

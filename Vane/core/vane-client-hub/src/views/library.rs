@@ -45,11 +45,20 @@ pub fn render_library(ui: &mut Ui, state: &mut HubState, images: &HubImageCache)
                         VANE_TEXT_PRIMARY,
                     );
                     ui.space(4.0);
-                    ui.styled_text(
-                        &format!("v{} · {} MiB", world.version, world.download_size_mb),
-                        TextStyle::new(12.5),
-                        VANE_TEXT_MUTED,
-                    );
+                    let is_pre_alpha = world.version.to_ascii_lowercase().contains("pre-alpha")
+                        || world
+                            .tags
+                            .iter()
+                            .any(|t| t.eq_ignore_ascii_case("pre-alpha"));
+                    let meta = if is_pre_alpha {
+                        format!(
+                            "Pre-Alpha · v{} · {} MiB",
+                            world.version, world.download_size_mb
+                        )
+                    } else {
+                        format!("v{} · {} MiB", world.version, world.download_size_mb)
+                    };
+                    ui.styled_text(&meta, TextStyle::new(12.5), VANE_TEXT_MUTED);
                 });
                 ui.spacer();
                 if ui.button("Details").clicked() {

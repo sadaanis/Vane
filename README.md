@@ -4,9 +4,9 @@
 
 <p align="center">
   <a href="https://vane.sadaani.com"><img alt="Website" src="https://img.shields.io/badge/website-vane.sadaani.com-2DD4BF?style=for-the-badge&labelColor=0B0F14"></a>
-  <a href="https://vane.sadaani.com/docs"><img alt="Docs" src="https://img.shields.io/badge/docs-read-14B8A6?style=for-the-badge&labelColor=0B0F14"></a>
-  <a href="https://vane.sadaani.com/roadmap"><img alt="Roadmap" src="https://img.shields.io/badge/roadmap-46_phases-F59E0B?style=for-the-badge&labelColor=0B0F14"></a>
-  <a href="https://vane.sadaani.com/learn"><img alt="Playground" src="https://img.shields.io/badge/try-VaneBit_playground-38BDF8?style=for-the-badge&labelColor=0B0F14"></a>
+  <a href="https://vane.sadaani.com/roadmap"><img alt="Alpha 0.1" src="https://img.shields.io/badge/Vane-0.1_Alpha-14B8A6?style=for-the-badge&labelColor=0B0F14"></a>
+  <a href="https://vane.sadaani.com/servers"><img alt="Servers" src="https://img.shields.io/badge/live_servers-auto--scaled_100p-38BDF8?style=for-the-badge&labelColor=0B0F14"></a>
+  <a href="https://vane.sadaani.com/learn"><img alt="Playground" src="https://img.shields.io/badge/try-VaneBit_playground-F59E0B?style=for-the-badge&labelColor=0B0F14"></a>
 </p>
 
 <p align="center">
@@ -24,24 +24,39 @@
 # Vane
 
 **Vane is a game engine and multiplayer platform where worlds load in seconds, run in a sandbox, and can be hosted on any machine.**
-You write gameplay once in a small scripting language, publish it, and anyone with the Vane client can join. No installs per game, no trust required.
+You write gameplay once in **VaneBit** (lowering 1:1 to MoonBit/Wasm), publish it, and anyone with the native Vane client can join. No installs per game, no trust required.
 
+## Screenshots (`0.1 Alpha`)
+
+### Client Hub (`rust-glass` — Liquid Glass ON vs Solid & Color Themes)
 <p align="center">
-  <img src="docs/assets/voidbreaker-flight.jpg" alt="Vane: Voidbreaker, flying a starfighter past a planet" width="88%">
-  <br>
-  <sub><i>Vane: Voidbreaker running on the native client (real in-game capture).</i></sub>
+  <img src="docs/assets/v12_client_glass_slate.png" alt="Vane Client Hub with Liquid Glass enabled (Slate theme)" width="49%">
+  <img src="docs/assets/v12_client_solid_cobalt.png" alt="Vane Client Hub with Solid mode enabled (Cobalt theme)" width="49%">
+</p>
+
+### Vane VANTAGE Studio (Opaque Solid Docks + Selective Refractive Floating Chrome)
+<p align="center">
+  <img src="docs/assets/v12_vantage_scene_glass.png" alt="Vane VANTAGE Scene workspace with solid docks and refractive viewport pills" width="49%">
+  <img src="docs/assets/v12_vantage_popover_cobalt.png" alt="Vane VANTAGE Appearance popover with live Cobalt color theme" width="49%">
+</p>
+
+### Refractive 6-Tab `Shift+Tab` In-Game Overlay & *Vane: Voidbreaker* (`Pre-Alpha`)
+<p align="center">
+  <img src="docs/assets/v12_overlay_voice_glass.png" alt="In-game overlay Voice tab refracting live 3D gameplay" width="32%">
+  <img src="docs/assets/v12_overlay_messages_glass.png" alt="In-game overlay E2EE Messages tab in Cobalt theme" width="32%">
+  <img src="docs/assets/v12_voidbreaker_stats_hud.png" alt="Vane: Voidbreaker (Pre-Alpha) HUD with single-line glass stats pill" width="32%">
 </p>
 
 ## What is in here
 
 | | |
 |---|---|
-| 🚀 **Native client** | A fast Bevy/Rust client for Linux and Windows. Worlds stream in while you play. |
-| 🛡️ **Safe by default** | Every world is a signed WebAssembly module inside an OS-level jail. A stranger's server cannot touch your files. |
-| 🧰 **Vane VANTAGE** | The studio. Edit, hot-reload, bake lighting and drive everything with an AI co-pilot over MCP. |
-| ✍️ **VaneBit** | The scripting language for worlds. Readable, compiles to WebAssembly, runs the same on every client. |
-| 🌐 **Rollback netcode** | 60 Hz deterministic physics (`oxijolt`, `f64`) with Lightyear prediction over iroh QUIC. |
-| 🎮 **Vane: Voidbreaker** | The open-source flagship: an endless, procedural space sandbox you can fly into planets. |
+| 🚀 **Native Client Hub** | `rust-glass` desktop hub for Linux & Windows with toggleable real Liquid Glass, 6 Color Themes (**Slate** default), zero clutter, and live server directory. |
+| 🪟 **Real Refractive Overlay** | `glass.wgsl` (`heonny/egui-glass` MIT port on `wgpu 30`) `Shift+Tab` overlay with **Session**, **Messages** (E2EE), **Voice**, **Stats** (corner FPS/Full Stats pill), **Clips**, and **Settings**. |
+| 🛡️ **Safe by default** | Every world is a signed WebAssembly module inside an OS-level jail (Landlock + seccomp / Windows LPAC + Job Object). |
+| 🧰 **Vane VANTAGE** | Windowed Bevy `0.20` + `egui_dock` IDE with 5 streamlined workspaces, solid readable docks, refractive floating viewport chrome, lightmap baker, and AI MCP co-pilot. |
+| ⚡ **Auto-Scaling Servers** | Elastic dedicated server pool: once a server reaches its configured cap (**default `100` players**), the Control Plane automatically spins up a fresh instance (`#2`, `#3`, …) and drains idle overflow down. |
+| 🎮 **Vane: Voidbreaker (`Pre-Alpha`)** | Open-source flagship world: endless procedural space sandbox with seamless planet entry, walkable ship interiors, and 60 Hz rollback netcode. |
 
 <p align="center">
   <img src="docs/assets/vantage-teal.png" alt="VANTAGE" height="34">
@@ -49,27 +64,31 @@ You write gameplay once in a small scripting language, publish it, and anyone wi
   <img src="docs/assets/vanebit-teal.png" alt="VaneBit" height="34">
 </p>
 
-## See it
-
-<p align="center">
-  <img src="docs/assets/site-home.png" alt="vane.sadaani.com" width="48%">
-  <img src="docs/assets/site-learn.png" alt="The in-browser VaneBit playground" width="48%">
-</p>
-
-The [3D playground](https://vane.sadaani.com/learn) compiles real VaneBit to WebAssembly in your browser, no backend involved.
-
 ## Quick start
 
 ```bash
 git clone https://github.com/sadaanis/Vane.git
 cd Vane
-cargo build --release --bin vane-client-linux
+
+# Launch the Vane Client Hub (Linux)
+cargo build --release -p vane-client-linux
+./target/release/vane-client-linux
+
+# Jump straight into Vane: Voidbreaker (Pre-Alpha)
 ./target/release/vane-client-linux --voidbreaker
+
+# Launch Vane VANTAGE Studio IDE
+cargo build --release -p vane-vantage-linux
+./target/release/vane-vantage-linux
+
+# Run a dedicated server daemon (default 100-player cap)
+cargo build --release -p vane-server-linux
+./target/release/vane-server-linux --serve --world voidbreaker --max-players 100
 ```
 
-On Windows, build `vane-client-windows` instead. You need a recent stable Rust toolchain and a Vulkan (or DX12) capable GPU.
+On Windows, build `vane-client-windows`, `vane-vantage-windows`, or `vane-server-windows` instead. Requires a recent stable Rust toolchain and a Vulkan (or DX12) capable GPU.
 
-Quality gates used on every phase:
+Quality gates run across every milestone:
 
 ```bash
 cargo fmt --all -- --check
@@ -78,47 +97,34 @@ cargo test --workspace
 cargo deny check licenses advisories
 ```
 
+## Status & Versioning
+
+- **Vane Engine & Platform:** **`0.1 Alpha`** (Pre-Alpha `0.01–0.09` complete — Phases 1–49 shipped; see the [live roadmap](https://vane.sadaani.com/roadmap)).
+- **Vane: Voidbreaker:** **`Pre-Alpha` (`v0.09-pre-alpha`)** — playable core loop with active iteration.
+- **Interactive Playground:** Try VaneBit live in your browser at [vane.sadaani.com/learn](https://vane.sadaani.com/learn).
+
 ## Repository map
 
 ```text
 Vane/
 ├─ Vane/core/        Engine crates shared by every platform (single source of truth)
-├─ Linux/            Linux client, dedicated server and VANTAGE entry points
+├─ Linux/            Linux client, dedicated server (--serve) and VANTAGE entry points
 ├─ Windows/          Windows client, dedicated server and VANTAGE entry points
 ├─ docs/             README assets and project documents
 ├─ CLA.md            Contributor license agreement
 └─ WASM-RUNTIME-EXCEPTION.md
 ```
 
-| Crate | Purpose |
-|---|---|
-| `vane-wasm-host`, `vane-sandbox` | Wasmtime host and the OS jail around it |
-| `vane-net`, `vane-protocol` | Lightyear + iroh netcode, signed manifests |
-| `vane-physics` | `oxijolt` deterministic physics, floating-origin grids |
-| `vane-planet`, `vane-terrain`, `vane-lod` | Planets, terrain, streaming levels of detail |
-| `vane-render`, `vane-volumetrics`, `vane-voxel-gi` | HDR, atmosphere, clouds, real-time GI |
-| `vane-audio` | Lock-free audio graph with Steam Audio |
-| `vane-studio-app`, `vane-gi-baker`, `vane-mcp` | VANTAGE studio, lightmap baker, AI co-pilot |
-| `vane-client-app`, `vane-server-app` | The client and dedicated server runtimes |
-
 ## Companion repositories
 
 | Repo | What it is | License |
 |---|---|---|
-| [**Vane**](https://github.com/sadaanis/Vane) (this repo) | Engine, client, server, VANTAGE | AGPLv3 + Wasm Runtime Exception |
+| [**Vane**](https://github.com/sadaanis/Vane) (this repo) | Engine, client, server, VANTAGE (`0.1 Alpha`) | AGPLv3 + Wasm Runtime Exception |
 | [**vane-sdk**](https://github.com/sadaanis/vane-sdk) | WIT contracts, MoonBit/Rust SDKs, starter kit | MIT or Apache-2.0 |
-| [**vane-voidbreaker**](https://github.com/sadaanis/vane-voidbreaker) | The flagship game | MIT or Apache-2.0 |
+| [**vane-voidbreaker**](https://github.com/sadaanis/vane-voidbreaker) | Flagship game (`Pre-Alpha`) | MIT or Apache-2.0 |
 
 Games and mods you build with the SDK are yours. The Wasm Runtime Exception means guest code is not pulled under the AGPL.
 
-## Status
-
-Pre-Alpha (Phases 1–40) is in progress with Phases 1–20 shipped, leading into the Alpha milestone (Phases 41–46): see the [live roadmap](https://vane.sadaani.com/roadmap).
-
-## Contributing
-
-Read [`CLA.md`](CLA.md), open an issue, and make sure the quality gates above pass.
-
 ## Credits
 
-Starfighter model by **JazOone** and raider model by **Jungle Jim**, both CC-BY-4.0. Full attribution lives in the [Voidbreaker repo](https://github.com/sadaanis/vane-voidbreaker/blob/main/ATTRIBUTIONS.md).
+Starfighter model by **JazOone** and raider model by **Jungle Jim**, both CC-BY-4.0. Glass shader math adapted from MIT-licensed `heonny/egui-glass`. Full attribution lives in the [Voidbreaker repo](https://github.com/sadaanis/vane-voidbreaker/blob/main/ATTRIBUTIONS.md).

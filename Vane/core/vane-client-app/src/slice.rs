@@ -92,7 +92,7 @@ pub fn parse_client_cli_args(args: &[String]) -> VaneClientConfig {
     }
     if args.iter().any(|a| a == "--voidbreaker") {
         cfg.launch_voidbreaker = true;
-        "Vane: Voidbreaker — Kharos Canyon Sector".clone_into(&mut cfg.window_title);
+        "Vane: Voidbreaker (Pre-Alpha)".clone_into(&mut cfg.window_title);
     }
     if args.iter().any(|a| a == "--fullscreen") {
         cfg.fullscreen = true;

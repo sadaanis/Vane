@@ -39,11 +39,17 @@ pub fn render_world_detail(
             return;
         }
         ui.spacer();
-        ui.styled_text(
-            &format!("v{} · {}", world.version, world.license),
-            TextStyle::new(12.5),
-            VANE_TEXT_MUTED,
-        );
+        let is_pre_alpha = world.version.to_ascii_lowercase().contains("pre-alpha")
+            || world
+                .tags
+                .iter()
+                .any(|t| t.eq_ignore_ascii_case("pre-alpha"));
+        let top_meta = if is_pre_alpha {
+            format!("Pre-Alpha · v{} · {}", world.version, world.license)
+        } else {
+            format!("v{} · {}", world.version, world.license)
+        };
+        ui.styled_text(&top_meta, TextStyle::new(12.5), VANE_TEXT_MUTED);
     });
     ui.space(12.0);
 

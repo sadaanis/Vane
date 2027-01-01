@@ -55,8 +55,24 @@ pub fn render_home(ui: &mut Ui, state: &mut HubState, images: &HubImageCache) {
         }
 
         let overlay_rect = hero_rect.shrink(30.0);
+        let hero_pre_alpha = hero_world
+            .version
+            .to_ascii_lowercase()
+            .contains("pre-alpha")
+            || hero_world
+                .tags
+                .iter()
+                .any(|t| t.eq_ignore_ascii_case("pre-alpha"));
         ui.in_rect("hero_overlay", overlay_rect, |ui| {
             ui.bottom(|ui| {
+                if hero_pre_alpha {
+                    ui.styled_text(
+                        "PRE-ALPHA",
+                        TextStyle::new(11.0).weight(Weight::Semibold),
+                        Color::hex(0x00CB_D5E1),
+                    );
+                    ui.space(2.0);
+                }
                 ui.styled_text(
                     &hero_world.title,
                     TextStyle::new(36.0).weight(Weight::Heavy),
@@ -157,11 +173,17 @@ pub fn render_home(ui: &mut Ui, state: &mut HubState, images: &HubImageCache) {
                             TextStyle::new(16.0).weight(Weight::Semibold),
                             VANE_TEXT_PRIMARY,
                         );
-                        ui.styled_text(
-                            &format!("{} · {}", world.genre, world.creator_name),
-                            TextStyle::new(12.5),
-                            VANE_TEXT_MUTED,
-                        );
+                        let is_pre_alpha = world.version.to_ascii_lowercase().contains("pre-alpha")
+                            || world
+                                .tags
+                                .iter()
+                                .any(|t| t.eq_ignore_ascii_case("pre-alpha"));
+                        let meta_line = if is_pre_alpha {
+                            format!("Pre-Alpha · {} · {}", world.genre, world.creator_name)
+                        } else {
+                            format!("{} · {}", world.genre, world.creator_name)
+                        };
+                        ui.styled_text(&meta_line, TextStyle::new(12.5), VANE_TEXT_MUTED);
                     });
                     ui.spacer();
                     if ui.button("Open").clicked() {

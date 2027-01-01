@@ -28,7 +28,7 @@ pub struct DiscoverExperience {
 /// Default honest local catalog displayed before Control Plane refresh completes (zero fake counts).
 pub fn default_discover_catalog() -> Vec<DiscoverExperience> {
     vec![DiscoverExperience {
-        name: "Vane: Voidbreaker".to_owned(),
+        name: "Vane: Voidbreaker (Pre-Alpha)".to_owned(),
         creator: "Vane Official".to_owned(),
         category: "6-DoF Space Combat".to_owned(),
         active_players: None,

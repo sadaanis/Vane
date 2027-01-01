@@ -12,6 +12,7 @@ publish = false
 [dependencies]
 anyhow.workspace = true
 ed25519-dalek.workspace = true
+getrandom = "0.4"
 glam.workspace = true
 iroh.workspace = true
 redb.workspace = true
@@ -20,6 +21,7 @@ rustrict.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
+tokio = { workspace = true, features = ["signal"] }
 tracing.workspace = true
 vane-physics.workspace = true
 vane-planet.workspace = true

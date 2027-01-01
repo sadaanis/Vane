@@ -266,6 +266,11 @@ pub fn render_in_game_overlay(
                                         .size(16.0)
                                         .color(tokens::COLOR_TEXT_PRIMARY),
                                 );
+                                ui.label(
+                                    egui::RichText::new("Pre-Alpha")
+                                        .size(11.5)
+                                        .color(tokens::COLOR_TEXT_MUTED),
+                                );
                                 ui.with_layout(
                                     egui::Layout::right_to_left(egui::Align::Center),
                                     |ui| {

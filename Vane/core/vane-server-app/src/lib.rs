@@ -8,6 +8,7 @@ pub mod auth;
 pub mod blobs;
 pub mod blocklist;
 pub mod chat_moderation;
+pub mod daemon;
 pub mod heartbeat;
 pub mod host_callbacks;
 pub mod planet_runtime;
@@ -26,6 +27,10 @@ pub use blocklist::SafetyBlocklistStore;
 pub use chat_moderation::{
     ChatBlockReason, ChatModerationConfig, ChatModerationOutcome, ChatModerator,
     MAX_CHAT_MESSAGE_BYTES,
+};
+pub use daemon::{
+    DEFAULT_MAX_PLAYERS_PER_SERVER, ServerDaemonConfig, load_or_create_server_key,
+    parse_server_cli_args, run_dedicated_server_daemon,
 };
 pub use heartbeat::{
     DEFAULT_HEARTBEAT_INTERVAL, HeartbeatConfig, OFFICIAL_CONTROL_PLANE_URL, ServerHeartbeatClient,
