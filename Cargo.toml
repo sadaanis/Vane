@@ -174,7 +174,7 @@ bevy_sdl_gamepad = "0.1.0"
 bevy_seedling = { version = "0.9.0", default-features = false, features = ["cpal", "effects", "flac", "loudness", "profiling", "wav", "ogg", "rand", "reflect", "diagnostics"] }
 bevy_skein = { version = "0.7.0", default-features = false }
 bevy_solari = { version = "0.20.1", default-features = false, features = ["force_disable_dlss"] }
-bevy_tween = "0.14.1"
+bevy_tween = { version = "0.14.1", default-features = false }
 bevy_vello = { version = "0.15.0", default-features = false }
 bevy_vrm1 = "0.11.1"
 cpal = "0.18.2"

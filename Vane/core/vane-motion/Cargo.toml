@@ -11,7 +11,7 @@ publish = false
 
 [dependencies]
 bevy = { workspace = true, features = ["std", "bevy_color", "bevy_ui"] }
-bevy_tween = { workspace = true, default-features = false }
+bevy_tween.workspace = true
 glam.workspace = true
 serde.workspace = true
 
