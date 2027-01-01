@@ -11,10 +11,14 @@ permissions:
 
 jobs:
   package-linux:
-    name: Linux AppImage (x86_64)
+    name: Linux AppImages (Vane + Voidbreaker)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: sadaanis/vane-voidbreaker
+          path: Vane/voidbreaker
       - name: Install native deps
         run: |
           sudo apt-get update
@@ -36,27 +40,46 @@ jobs:
           echo "LD_LIBRARY_PATH=${{ runner.temp }}/oidn/lib:${LD_LIBRARY_PATH}" >> "$GITHUB_ENV"
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
-      - name: Build release binaries & package AppImage
+      - name: Build release binaries & package AppImages
         run: |
           cargo build --release -p vane-client-linux -p vane-server-linux -p vane-vantage-linux
           chmod +x Linux/Client/packaging/build-appimage.sh
-          ./Linux/Client/packaging/build-appimage.sh dist/VaneClient.AppDir
           curl -fsSL -o appimagetool-x86_64.AppImage \
             https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
           chmod +x appimagetool-x86_64.AppImage
+
+          ./Linux/Client/packaging/build-appimage.sh dist/VaneClient.AppDir
           ARCH=x86_64 ./appimagetool-x86_64.AppImage --appimage-extract-and-run \
-            dist/VaneClient.AppDir dist/Vane-Client-Linux-x86_64.AppImage
-          ls -lh dist/Vane-Client-Linux-x86_64.AppImage
+            dist/VaneClient.AppDir dist/Vane-Linux-x86_64.AppImage
+
+          ./Linux/Client/packaging/build-appimage.sh --voidbreaker dist/VaneVoidbreaker.AppDir
+          ARCH=x86_64 ./appimagetool-x86_64.AppImage --appimage-extract-and-run \
+            dist/VaneVoidbreaker.AppDir dist/Vane-Voidbreaker-Linux-x86_64.AppImage
+
+          ls -lh dist/Vane-Linux-x86_64.AppImage dist/Vane-Voidbreaker-Linux-x86_64.AppImage
+      - name: Smoke-test AppImages from /tmp
+        run: |
+          cp dist/Vane-Linux-x86_64.AppImage /tmp/Vane-Linux-x86_64.AppImage
+          cp dist/Vane-Voidbreaker-Linux-x86_64.AppImage /tmp/Vane-Voidbreaker-Linux-x86_64.AppImage
+          chmod +x /tmp/Vane-Linux-x86_64.AppImage /tmp/Vane-Voidbreaker-Linux-x86_64.AppImage
+          (cd /tmp && ./Vane-Linux-x86_64.AppImage --appimage-extract-and-run --version-check)
+          (cd /tmp && ./Vane-Voidbreaker-Linux-x86_64.AppImage --appimage-extract-and-run --version-check)
       - uses: actions/upload-artifact@v4
         with:
-          name: vane-linux-appimage
-          path: dist/Vane-Client-Linux-x86_64.AppImage
+          name: vane-linux-appimages
+          path: |
+            dist/Vane-Linux-x86_64.AppImage
+            dist/Vane-Voidbreaker-Linux-x86_64.AppImage
 
   package-windows:
-    name: Windows EXE (x86_64)
+    name: Windows EXEs (Vane + Voidbreaker)
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: sadaanis/vane-voidbreaker
+          path: Vane/voidbreaker
       - name: Cache Intel OpenImageDenoise 2.5.1 (Windows)
         id: cache-oidn-win
         uses: actions/cache@v4
@@ -81,18 +104,39 @@ jobs:
           "${{ runner.temp }}\oidn\bin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
-      - name: Build release binaries & stage Windows EXE
+      - name: Install Velopack CLI (vpk)
+        shell: pwsh
+        run: dotnet tool install -g vpk
+      - name: Build release binaries & pack self-contained Windows EXEs
         shell: pwsh
         run: |
           cargo build --release -p vane-client-windows -p vane-server-windows -p vane-vantage-windows
-          New-Item -ItemType Directory -Force -Path dist | Out-Null
-          Copy-Item target\release\vane-client-windows.exe dist\Vane-Client-Windows-x86_64.exe -Force
-          & "./Windows/Client/packaging/sign-ci.ps1" -ArtifactPath "dist\Vane-Client-Windows-x86_64.exe"
-          Get-Item dist\Vane-Client-Windows-x86_64.exe | Select-Object Name, Length
+          $tagVer = if ("${{ github.ref_name }}" -match '^v(.+)$') { $Matches[1] } else { "0.1.0-alpha" }
+
+          & "./Windows/Client/packaging/velopack-pack.ps1" `
+            -Version $tagVer `
+            -PublishDir "dist\win-vane" `
+            -OutputDir "dist\velopack-vane"
+
+          & "./Windows/Client/packaging/velopack-pack.ps1" `
+            -Version $tagVer `
+            -PublishDir "dist\win-voidbreaker" `
+            -OutputDir "dist\velopack-voidbreaker" `
+            -Voidbreaker
+
+          New-Item -ItemType Directory -Force -Path dist\release-win | Out-Null
+          Copy-Item "dist\velopack-vane\Vane-win-Setup.exe" "dist\release-win\Vane-Windows-x86_64.exe" -Force
+          Copy-Item "dist\velopack-voidbreaker\VaneVoidbreaker-win-Setup.exe" "dist\release-win\Vane-Voidbreaker-Windows-x86_64.exe" -Force
+
+          & "./Windows/Client/packaging/sign-ci.ps1" -ArtifactPath "dist\release-win\Vane-Windows-x86_64.exe"
+          & "./Windows/Client/packaging/sign-ci.ps1" -ArtifactPath "dist\release-win\Vane-Voidbreaker-Windows-x86_64.exe"
+          Get-ChildItem dist\release-win\*.exe | Select-Object Name, Length
       - uses: actions/upload-artifact@v4
         with:
-          name: vane-windows-exe
-          path: dist/Vane-Client-Windows-x86_64.exe
+          name: vane-windows-exes
+          path: |
+            dist/release-win/Vane-Windows-x86_64.exe
+            dist/release-win/Vane-Voidbreaker-Windows-x86_64.exe
 
   publish-release:
     name: Publish GitHub Release
@@ -102,11 +146,11 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: vane-linux-appimage
+          name: vane-linux-appimages
           path: release-assets
       - uses: actions/download-artifact@v4
         with:
-          name: vane-windows-exe
+          name: vane-windows-exes
           path: release-assets
       - name: Generate checksums & publish release
         env:
@@ -114,16 +158,28 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: |
           cd release-assets
-          chmod +x Vane-Client-Linux-x86_64.AppImage
-          sha256sum Vane-Client-Linux-x86_64.AppImage Vane-Client-Windows-x86_64.exe > SHA256SUMS.txt
+          chmod +x Vane-Linux-x86_64.AppImage Vane-Voidbreaker-Linux-x86_64.AppImage
+          sha256sum \
+            Vane-Linux-x86_64.AppImage \
+            Vane-Voidbreaker-Linux-x86_64.AppImage \
+            Vane-Windows-x86_64.exe \
+            Vane-Voidbreaker-Windows-x86_64.exe > SHA256SUMS.txt
           cat SHA256SUMS.txt
           if gh release view "$TAG" --repo "${{ github.repository }}" >/dev/null 2>&1; then
             gh release upload "$TAG" --repo "${{ github.repository }}" --clobber \
-              Vane-Client-Linux-x86_64.AppImage Vane-Client-Windows-x86_64.exe SHA256SUMS.txt
+              Vane-Linux-x86_64.AppImage \
+              Vane-Voidbreaker-Linux-x86_64.AppImage \
+              Vane-Windows-x86_64.exe \
+              Vane-Voidbreaker-Windows-x86_64.exe \
+              SHA256SUMS.txt
           else
             gh release create "$TAG" --repo "${{ github.repository }}" \
               --title "Vane ${TAG}" \
               --prerelease \
-              --notes "Vane ${TAG} — clean native Linux AppImage and Windows x86_64 executable." \
-              Vane-Client-Linux-x86_64.AppImage Vane-Client-Windows-x86_64.exe SHA256SUMS.txt
+              --notes "Vane ${TAG} — self-contained Linux AppImages and Windows x86_64 executables for Vane and Vane: Voidbreaker (Pre-Alpha)." \
+              Vane-Linux-x86_64.AppImage \
+              Vane-Voidbreaker-Linux-x86_64.AppImage \
+              Vane-Windows-x86_64.exe \
+              Vane-Voidbreaker-Windows-x86_64.exe \
+              SHA256SUMS.txt
           fi

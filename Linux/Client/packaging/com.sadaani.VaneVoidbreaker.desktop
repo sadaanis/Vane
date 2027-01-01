@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Vane: Voidbreaker
+Comment=Pre-Alpha 6-DoF orbital & planetary flight showcase on Project Vane
+Exec=vane-client-linux --voidbreaker %u
+Icon=vane
+Terminal=false
+Categories=Game;
+MimeType=x-scheme-handler/vane;
+StartupWMClass=vane-client-linux

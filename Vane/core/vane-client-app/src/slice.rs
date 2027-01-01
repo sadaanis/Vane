@@ -151,6 +151,16 @@ pub(crate) fn resolve_voidbreaker_asset_root() -> String {
     {
         return env_dir;
     }
+    if let Ok(exe_path) = std::env::current_exe()
+        && let Some(exe_dir) = exe_path.parent()
+    {
+        for rel in ["voidbreaker", "../share/vane/voidbreaker"] {
+            let p = exe_dir.join(rel);
+            if p.join("spaceship.glb").is_file() {
+                return p.canonicalize().unwrap_or(p).to_string_lossy().into_owned();
+            }
+        }
+    }
     let candidates = [
         "Vane/voidbreaker",
         "../../voidbreaker",

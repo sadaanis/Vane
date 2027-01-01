@@ -8,7 +8,18 @@ mod hdr_linux;
 use tracing::info;
 
 fn main() -> anyhow::Result<()> {
-    let args: Vec<String> = std::env::args().collect();
+    let mut args: Vec<String> = std::env::args().collect();
+
+    let exe_is_voidbreaker = std::env::current_exe()
+        .ok()
+        .and_then(|p| {
+            p.file_name()
+                .map(|n| n.to_string_lossy().to_ascii_lowercase())
+        })
+        .is_some_and(|n| n.contains("voidbreaker"));
+    if exe_is_voidbreaker && !args.iter().any(|a| a == "--voidbreaker") {
+        args.push("--voidbreaker".to_owned());
+    }
 
     #[cfg(target_os = "linux")]
     {
